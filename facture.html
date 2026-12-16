@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+    <title>Facture | Les tricots de Jo</title>
+
+    <style>
+
+        /* ========================================
+           APPARENCE GÉNÉRALE
+        ======================================== */
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background-color: #eee9eb;
+            color: #30272e;
+            font-family: Arial, sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        /* Barre d'impression */
+        header {
+            background-color: #362832;
+            color: white;
+            padding: 14px;
+            text-align: center;
+        }
+
+        /* Bouton d'impression */
+        button {
+            padding: 11px 18px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            background-color: #96536a;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #784254;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Feuille de facture */
+        main {
+            max-width: 800px;
+            margin: 28px auto;
+            padding: 40px;
+            background-color: white;
+            box-shadow: 0 8px 30px #00000020;
+            overflow-wrap: anywhere;
+        }
+
+        /* ========================================
+           EN-TÊTE DE LA FACTURE
+        ======================================== */
+
+        .haut,
+        .colonnes,
+        .somme div {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .haut {
+            align-items: center;
+            border-bottom: 3px solid #945568;
+            padding-bottom: 23px;
+        }
+
+        /* Logo temporaire */
+        .logo {
+            background-color: #f3e4e8;
+            color: #85435c;
+            border-radius: 50%;
+            padding: 16px;
+            font: italic bold 36px Georgia;
+        }
+
+        /* Nom de l'entreprise */
+        .marque {
+            flex: 1;
+        }
+
+        h1,
+        h2 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        small {
+            color: #72646b;
+        }
+
+        /* Informations du vendeur et du client */
+        .colonnes {
+            margin: 24px 0;
+        }
+
+        .colonnes div {
+            flex: 1;
+            white-space: pre-line;
+        }
+
+        /* ========================================
+           TABLEAU DES ARTICLES
+        ======================================== */
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 25px 0;
+        }
+
+        th,
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #eadfe3;
+            text-align: right;
+        }
+
+        th {
+            background-color: #f4e7ec;
+            color: #733c51;
+        }
+
+        th:first-child,
+        td:first-child {
+            text-align: left;
+        }
+
+        /* ========================================
+           TOTAL DE LA FACTURE
+        ======================================== */
+
+        .somme {
+            margin-left: auto;
+            max-width: 330px;
+        }
+
+        .somme div {
+            padding: 5px 0;
+        }
+
+        .total {
+            border-top: 2px solid #945568;
+            margin-top: 10px;
+            font-size: 20px;
+        }
+
+        /* Message de remerciement */
+        footer {
+            text-align: center;
+            margin-top: 45px;
+            color: #88465e;
+        }
+
+        /* ========================================
+           AFFICHAGE SUR TÉLÉPHONE
+        ======================================== */
+
+        @media screen and (max-width: 600px) {
+
+            main {
+                margin: 10px;
+                padding: 14px;
+                font-size: 13px;
+            }
+
+            .haut,
+            .colonnes {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+
+            .logo {
+                display: none;
+            }
+
+            h1,
+            h2 {
+                font-size: 17px;
+            }
+
+            th,
+            td {
+                padding: 5px 2px;
+            }
+        }
+
+        /* ========================================
+           IMPRESSION ET EXPORTATION PDF
+        ======================================== */
+
+        @page {
+            size: letter;
+            margin: 13mm;
+        }
+
+        @media print {
+
+            /* Cache la barre d'impression */
+            header {
+                display: none;
+            }
+
+            /* Retire le fond et les ombres */
+            body,
+            main {
+                background: white;
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+                max-width: none;
+            }
+
+            /* Conserve les couleurs */
+            * {
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+
+            /* Évite de couper les articles et les totaux */
+            tr,
+            .somme,
+            footer {
+                break-inside: avoid;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- Barre d'impression -->
+    <header>
+
+        <button onclick="window.print()"
+            id="imprimer" disabled>
+
+            🧾 Imprimer / Enregistrer en PDF
+
+        </button>
+
+    </header>
+
+    <!-- Contenu de la facture -->
+    <main id="feuille">
+        Facture introuvable ou annulée.
+    </main>
+
+    <script>
+
+        // ========================================
+        // RÉCUPÉRATION DE LA FACTURE
+        // ========================================
+
+        // Récupère le numéro dans l'adresse URL
+        const id = new URLSearchParams(
+            location.search
+        ).get("id");
+
+        // Récupère les ventes sauvegardées
+        const ventes = JSON.parse(
+            localStorage.getItem("jo.ventes.v1") || "[]"
+        );
+
+        // Recherche la vente correspondante
+        const v = ventes.find(x =>
+            String(x.numero) === id
+        );
+
+        // Convertit les cents en dollars
+        const argent = n =>
+            (n / 100).toLocaleString("fr-CA", {
+
+                style: "currency",
+                currency: "CAD"
+            });
+
+        // Protège le texte entré par l'utilisateur
+        function texte(valeur) {
+
+            const span = document.createElement("span");
+
+            span.textContent = String(valeur ?? "");
+
+            return span.innerHTML;
+        }
+
+        // ========================================
+        // GÉNÉRATION DE LA FACTURE
+        // ========================================
+
+        if (v && !v.annulee) {
+
+            // Génère le numéro de facture
+            const numero =
+                "JO-" +
+                v.date.slice(0, 4) +
+                "-" +
+                String(v.numero).padStart(4, "0");
+
+            // Modifie le titre de l'onglet
+            document.title = "Facture " + numero;
+
+            // Prépare les articles du tableau
+            const lignes = v.lignes.map(l => `
+
+                <tr>
+
+                    <td>${texte(l.nom)}</td>
+
+                    <td>${Number(l.q)}</td>
+
+                    <td>${argent(l.prix)}</td>
+
+                    <td>${argent(l.q * l.prix)}</td>
+
+                </tr>
+
+            `).join("");
+
+            // Crée le contenu de la facture
+            document.getElementById("feuille").innerHTML = `
+
+                <!-- En-tête -->
+                <div class="haut">
+
+                    <div class="logo">Jo</div>
+
+                    <div class="marque">
+
+                        <h1>Les tricots de Jo</h1>
+
+                        <small>
+                            Tricot et crochet · Créations faites à la main
+                        </small>
+
+                    </div>
+
+                    <div>
+
+                        <h2>FACTURE</h2>
+
+                        <b>${texte(numero)}</b>
+
+                        <br>
+
+                        ${texte(v.date)}
+
+                    </div>
+
+                </div>
+
+                <!-- Informations de facturation -->
+                <div class="colonnes">
+
+                    <div><b>Émise par</b><br>Les tricots de Jo<br>${texte(v.lieu)}</div>
+
+                    <div><b>Facturé à</b><br>${texte(v.client || "Client de passage")}<br>${texte(v.courriel)}</div>
+
+                </div>
+
+                <!-- Informations du paiement -->
+                <b>Statut</b> · Payée
+
+                &nbsp;&nbsp;
+
+                <b>Paiement</b> · ${texte(v.paiement)}
+
+                <!-- Tableau des articles -->
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Description</th>
+
+                            <th>Quantité</th>
+
+                            <th>Prix unitaire</th>
+
+                            <th>Montant</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        ${lignes}
+
+                    </tbody>
+
+                </table>
+
+                <!-- Résumé des montants -->
+                <div class="somme">
+
+                    <div>
+                        Sous-total
+                        <b>${argent(v.sousTotal ?? v.total)}</b>
+                    </div>
+
+                    <div>
+                        Rabais
+                        <b>− ${argent(v.rabais || 0)}</b>
+                    </div>
+
+                    <div>
+                        Livraison
+                        <b>${argent(v.livraison || 0)}</b>
+                    </div>
+
+                    <div class="total">
+
+                        <b>Total CAD</b>
+
+                        <b>${argent(v.total)}</b>
+
+                    </div>
+
+                </div>
+
+                <!-- Remerciement -->
+                <footer>
+
+                    Merci d’encourager Les tricots de Jo ♥
+
+                </footer>
+
+            `;
+
+            // Active le bouton d'impression
+            document.getElementById("imprimer").disabled = false;
+        }
+
+    </script>
+
+</body>
+
+</html>

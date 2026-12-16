@@ -1,0 +1,2182 @@
+// ========================================
+// NAVIGATION ENTRE LES PAGES
+// ========================================
+
+function afficherPage(page) {
+
+    // Chaque page correspond à une section dans le HTML.
+    const cible = document.getElementById(page);
+    if (!cible) return;
+
+    document.querySelectorAll("main > section").forEach(section => {
+        section.hidden = section !== cible;
+    });
+
+    // Met en évidence le bouton de la page ouverte.
+    document.querySelectorAll("nav button").forEach(bouton => {
+        if (bouton.getAttribute("onclick") === "afficherPage('" + page + "')") {
+            bouton.setAttribute("aria-current", "page");
+        } else {
+            bouton.removeAttribute("aria-current");
+        }
+    });
+}
+
+// ========================================
+// STOCKAGE LOCAL
+// ========================================
+
+// Relit les données existantes, sans les écraser si la lecture échoue.
+const lecturesEnErreur = new Set();
+
+function lireListe(cle) {
+    try {
+        const texte = localStorage.getItem(cle);
+        if (texte === null) return [];
+        const liste = JSON.parse(texte);
+        if (!Array.isArray(liste)) throw new Error("Liste invalide");
+        return liste;
+    } catch (erreur) {
+        lecturesEnErreur.add(cle);
+        alert("Lecture impossible : " + cle + ". Les données d'origine sont conservées.");
+        return [];
+    }
+}
+
+// Modifie la liste en mémoire seulement si l'écriture a fonctionné.
+function sauvegarderListe(cle, liste) {
+    if (lecturesEnErreur.has(cle)) {
+        alert("Sauvegarde suspendue pour protéger les données existantes.");
+        return false;
+    }
+    try {
+        localStorage.setItem(cle, JSON.stringify(liste));
+        return true;
+    } catch (erreur) {
+        alert("Sauvegarde impossible. Vérifiez l'espace disponible dans le navigateur.");
+        return false;
+    }
+}
+
+// ========================================
+// GESTION DES PATRONS
+// ========================================
+
+// Mémorise le patron en cours de modification
+let patronEnEdition = null;
+
+// Ouvre le popup pour ajouter ou modifier un patron
+function ouvrirPatron(patron = null) {
+    if (ecriturePatron) return;
+
+    // Mémorise le patron sélectionné
+    patronEnEdition = patron;
+
+    // Récupère le popup
+    const popup = document.getElementById("popupPatron");
+
+    // Change le titre selon l'action
+    popup.querySelector("h2").textContent =
+        patron ? "Modifier le patron" : "Ajouter un patron";
+
+    // Remplit les champs si on modifie un patron
+    document.getElementById("titrePatron").value =
+        patron ? patron.titre : "";
+
+    document.getElementById("notesPatron").value =
+        patron ? patron.notes : "";
+
+    // Les fichiers retirés ici ne sont effacés qu’après Enregistrer.
+    fichiersEnEdition = [...(patron?.fichiers ?? [])];
+    document.getElementById("fichiersPatron").value = "";
+    afficherFichiersEnEdition();
+    popup.showModal();
+    popup.scrollTop = 0;
+}
+
+//Ferme la fenetre d'ajout
+function fermerPatron() {
+    document.getElementById("popupPatron").close();
+}
+
+// ========================================
+// SAUVEGARDE DES PATRONS
+// ========================================
+
+// Récupère les patrons déjà enregistrés
+// Sinon, crée une liste vide
+let patrons = lireListe("patrons");
+
+// Fonction pour enregistrer un patron
+async function enregistrerPatron() {
+    if (ecriturePatron) return;
+
+    // Récupère les valeurs des champs du formulaire
+    const titre = document.getElementById("titrePatron").value.trim();
+    const notes = document.getElementById("notesPatron").value.trim();
+
+    // Verifie que le titre est rempli
+    if (titre === "") {
+        alert("Veuillez entrer un titre pour le patron.");
+        return;
+    }
+
+    // ========================================
+    // VÉRIFICATION DES DOUBLONS
+    // ========================================
+
+    // Ignore les majuscules et les espaces inutiles
+    const normaliser = texte =>
+        texte.trim().replace(/\s+/g, " ").toLowerCase();
+
+    // Vérifie si un autre patron possède déjà ce titre
+    const doublon = patrons.some(patron =>
+        normaliser(patron.titre) === normaliser(titre) &&
+        patron !== patronEnEdition
+    );
+
+    // Bloque la sauvegarde si un doublon existe
+    if (doublon) {
+        alert("Un patron avec ce nom existe déjà.");
+        return;
+    }
+
+    // Les métadonnées restent avec le patron. Les documents vont dans IndexedDB.
+    const precedent = patronEnEdition;
+    const fiche = {
+        ...precedent, id: precedent?.id ?? crypto.randomUUID(), titre, notes,
+        fichiers: fichiersEnEdition.map(({ id, nom, type }) => ({ id, nom, type }))
+    };
+    const liste = precedent
+        ? patrons.map(p => p === precedent ? fiche : p)
+        : [...patrons, fiche];
+    const ajouts = fichiersEnEdition.filter(f => f.blob);
+    const retraits = (precedent?.fichiers ?? []).filter(f =>
+        !fiche.fichiers.some(a => a.id === f.id)
+    );
+
+    if (!await validerPatrons(liste, ajouts, retraits)) return;
+    patronEnEdition = null;
+
+    // vide les champs du formulaire
+    document.getElementById("titrePatron").value = "";
+    document.getElementById("notesPatron").value = "";
+
+    // Ferme la fenêtre d'ajout
+    fermerPatron();
+
+    // Actualise la liste des patrons affichée
+    afficherPatrons();
+}
+
+// ========================================
+// AFFICHAGE DES PATRONS
+// ========================================
+
+function afficherPatrons() {
+
+    // Recupere la zone d'affichage
+    const liste = document.getElementById("listePatrons");
+
+    // Vide la liste pour eviter les doublons
+    liste.innerHTML = "";
+
+    // Cree une carte pour chaque patron
+    patrons.forEach(patron => {
+
+        const carte = document.createElement("div");
+        carte.className = "carte-patron";
+
+        // Ajoute le titre
+        const titre = document.createElement("h3");
+        titre.textContent = patron.titre;
+
+        // Ajoute les notes
+        const notes = document.createElement("p");
+        notes.textContent = patron.notes;
+
+        // Assemble la carte
+        carte.append(titre, notes);
+        afficherDocuments(carte, patron);
+
+        // Crée le bouton Modifier
+        const btnModifier = document.createElement("button");
+        btnModifier.textContent = "Modifier";
+        btnModifier.className = "btn-modifier";
+        btnModifier.onclick = () => ouvrirPatron(patron);
+
+        // Crée le bouton Supprimer
+        const btnSupprimer = document.createElement("button");
+        btnSupprimer.textContent = "Supprimer";
+        btnSupprimer.className = "btn-supprimer";
+        btnSupprimer.onclick = () => supprimerPatron(patron);
+
+        // Ajoute les deux boutons à la carte
+        carte.append(btnModifier, btnSupprimer);
+
+        // Affiche la carte sur la page
+        liste.appendChild(carte);
+    });
+}
+
+// ========================================
+// SUPPRESSION DES PATRONS
+// ========================================
+
+async function supprimerPatron(patron) {
+    if (ecriturePatron) return;
+    const liee = creations.find(c => c.patron === patron.id);
+    if (liee) {
+        alert("Retirez d’abord ce patron de la création « " + liee.nom + " ».");
+        return;
+    }
+    if (!confirm("Supprimer le patron « " + patron.titre + " » et ses fichiers ?")) return;
+    const liste = patrons.filter(p => p !== patron);
+    if (await validerPatrons(liste, [], patron.fichiers ?? [])) afficherPatrons();
+}
+
+// ========================================
+// DOCUMENTS DES PATRONS
+// ========================================
+
+// Les photos et PDF peuvent dépasser la petite capacité de localStorage.
+// IndexedDB permet de conserver les fichiers directement dans le navigateur.
+let fichiersEnEdition = [];
+let ecriturePatron = false;
+let urlDocument = null;
+let numeroLecture = 0;
+
+function ouvrirBaseDocuments() {
+    return new Promise((resolve, reject) => {
+        const demande = indexedDB.open("jo.documents", 1);
+        demande.onupgradeneeded = () => demande.result.createObjectStore("fichiers");
+        demande.onsuccess = () => resolve(demande.result);
+        demande.onerror = () => reject(demande.error);
+    });
+}
+
+// Une transaction écrit ou retire un ensemble complet de pièces jointes.
+async function documentsBD(action, fichiers) {
+    if (!fichiers.length) return;
+    const base = await ouvrirBaseDocuments();
+    try {
+        return await new Promise((resolve, reject) => {
+            const mode = action === "lire" ? "readonly" : "readwrite";
+            const transaction = base.transaction("fichiers", mode);
+            const depot = transaction.objectStore("fichiers");
+            let lecture;
+            transaction.oncomplete = () => resolve(lecture?.result);
+            transaction.onabort = () => reject(transaction.error);
+            try {
+                for (const fichier of fichiers) {
+                    if (action === "lire") lecture = depot.get(fichier.id);
+                    if (action === "ajouter") depot.add(fichier.blob, fichier.id);
+                    if (action === "retirer") depot.delete(fichier.id);
+                }
+            } catch (erreur) {
+                transaction.abort();
+                reject(erreur);
+            }
+        });
+    } finally {
+        base.close();
+    }
+}
+
+async function nettoyerDocuments(fichiers) {
+    try {
+        await documentsBD("retirer", fichiers);
+    } catch {
+        alert("Certains anciens fichiers sont restés dans le stockage du navigateur.");
+    }
+}
+
+// On conserve les anciens documents jusqu’à la réussite de la sauvegarde.
+async function validerPatrons(liste, ajouts, retraits) {
+    ecriturePatron = true;
+    const fenetre = document.getElementById("popupPatron");
+    const champs = fenetre.querySelectorAll("input, textarea, button");
+    champs.forEach(champ => champ.disabled = true);
+    try {
+        await documentsBD("ajouter", ajouts);
+        if (!sauvegarderListe("patrons", liste)) {
+            await nettoyerDocuments(ajouts);
+            return false;
+        }
+        patrons = liste;
+        await nettoyerDocuments(retraits);
+        return true;
+    } catch {
+        alert("Impossible d’enregistrer les fichiers. Vérifiez l’espace disponible et les permissions du navigateur.");
+        return false;
+    } finally {
+        ecriturePatron = false;
+        champs.forEach(champ => champ.disabled = false);
+    }
+}
+
+const dialoguePatron = document.getElementById("popupPatron");
+dialoguePatron.addEventListener("cancel", event => {
+    if (ecriturePatron) event.preventDefault();
+});
+dialoguePatron.addEventListener("close", () => {
+    if (!dialoguePatron.open) fichiersEnEdition = [];
+});
+
+// Le type d'aperçu dépend du format. Les documents Word restent téléchargeables.
+const typesPatron = {
+    pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg",
+    png: "image/png", webp: "image/webp", doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+};
+document.getElementById("fichiersPatron").addEventListener("change", event => {
+    for (const fichier of event.target.files) {
+        const extension = fichier.name.split(".").pop().toLowerCase();
+        if (!Object.hasOwn(typesPatron, extension) || !fichier.size) {
+            alert("Fichier vide ou format non pris en charge : " + fichier.name);
+            continue;
+        }
+        if (fichiersEnEdition.some(f => f.nom === fichier.name)) {
+            alert("Ce nom de fichier existe déjà. Retirez l’ancien fichier pour le remplacer.");
+            continue;
+        }
+        const type = typesPatron[extension];
+        fichiersEnEdition.push({
+            id: crypto.randomUUID(), nom: fichier.name, type,
+            blob: fichier.slice(0, fichier.size, type)
+        });
+    }
+    event.target.value = "";
+    afficherFichiersEnEdition();
+});
+
+// Fabrique un bouton sans interpréter les noms de fichiers comme du HTML.
+function boutonAction(texte, classe, action) {
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.textContent = texte;
+    bouton.className = classe;
+    bouton.onclick = action;
+    return bouton;
+}
+
+function afficherFichiersEnEdition() {
+    const zone = document.getElementById("piecesPatron");
+    zone.replaceChildren();
+    afficherDocuments(zone, { fichiers: fichiersEnEdition }, true);
+}
+
+function afficherDocuments(zone, patron, edition = false) {
+    for (const fichier of patron?.fichiers ?? []) {
+        const ligne = document.createElement("div");
+        ligne.className = "piece-jointe";
+        ligne.append(boutonAction(fichier.nom, "lien-document", () => lireDocument(fichier)));
+        if (edition) {
+            ligne.append(boutonAction("Retirer", "btn-supprimer", () => {
+                fichiersEnEdition = fichiersEnEdition.filter(f => f.id !== fichier.id);
+                afficherFichiersEnEdition();
+            }));
+        }
+        zone.append(ligne);
+    }
+}
+
+// Dans l’inventaire, le choix d’un patron donne accès à ses fichiers.
+function afficherDocumentsCreation() {
+    const zone = document.getElementById("documentsCreation");
+    const id = document.getElementById("patronCreation").value;
+    zone.replaceChildren();
+    afficherDocuments(zone, patrons.find(p => p.id === id));
+}
+document.getElementById("patronCreation").addEventListener("change", afficherDocumentsCreation);
+
+async function lireDocument(fichier) {
+    const lecteur = document.getElementById("lecteurPatron");
+    const contenu = document.getElementById("contenuDocument");
+    const lien = document.getElementById("telechargerDocument");
+    const ouvrir = document.getElementById("ouvrirDocument");
+    const numero = ++numeroLecture;
+    document.getElementById("nomDocument").textContent = fichier.nom;
+    contenu.textContent = "Ouverture du document…";
+    lien.hidden = ouvrir.hidden = true;
+    lecteur.showModal();
+    try {
+        const blob = fichier.blob ?? await documentsBD("lire", [fichier]);
+        if (numero !== numeroLecture || !lecteur.open) return;
+        if (!blob) throw new Error("Document introuvable");
+        urlDocument = URL.createObjectURL(blob);
+        lien.href = urlDocument;
+        lien.download = fichier.nom;
+        lien.hidden = false;
+        const image = fichier.type.startsWith("image/");
+        if (image || fichier.type === "application/pdf") {
+            ouvrir.href = urlDocument;
+            ouvrir.hidden = false;
+            const apercu = document.createElement(image ? "img" : "iframe");
+            apercu.title = fichier.nom;
+            apercu.alt = fichier.nom;
+            apercu.src = urlDocument;
+            contenu.replaceChildren(apercu);
+        } else {
+            contenu.textContent = "Téléchargez le fichier pour le lire dans Word.";
+        }
+    } catch {
+        if (numero === numeroLecture) contenu.textContent = "Ce fichier est indisponible dans ce navigateur.";
+    }
+}
+
+function fermerDocument() {
+    document.getElementById("lecteurPatron").close();
+}
+
+// Échap et le bouton Fermer libèrent tous les deux la mémoire de l'aperçu.
+document.getElementById("lecteurPatron").addEventListener("close", () => {
+    if (document.getElementById("lecteurPatron").open) return;
+    numeroLecture++;
+    document.getElementById("contenuDocument").replaceChildren();
+    if (urlDocument) URL.revokeObjectURL(urlDocument);
+    urlDocument = null;
+});
+
+// ========================================
+// GESTION DE LA LAINE
+// ========================================
+
+// ========================================
+// DONNÉES DES LAINES
+// ========================================
+
+// Récupère les laines enregistrées
+let laines = lireListe("laines");
+
+// Mémorise la laine en modification
+let laineEnEdition = null;
+
+// Ouvre le popup d'ajout ou de modification
+function ouvrirLaine(laine = null) {
+
+    // Mémorise la laine sélectionnée
+    laineEnEdition = laine;
+
+    const popup = document.getElementById("popupLaine");
+
+    // Change le titre du popup
+    popup.querySelector("h2").textContent =
+        laine ? "Modifier la laine" : "Ajouter une laine";
+
+    // Remplit ou vide les champs
+    document.getElementById("marqueLaine").value = laine?.marque ?? "";
+    document.getElementById("nomLaine").value = laine?.nom ?? "";
+    document.getElementById("couleurLaine").value = laine?.couleur ?? "";
+    document.getElementById("categorieLaine").value = laine?.categorie ?? "";
+    document.getElementById("poidsLaine").value = laine?.poids ?? "";
+    document.getElementById("prixLaine").value = laine?.prix ?? "";
+    document.getElementById("magasinLaine").value = laine?.magasin ?? "";
+
+    document.getElementById("descriptionLaine").value = laine?.description ?? "";
+
+    preparerPhoto("Laine", laine?.photo);
+
+    // Ouvre le popup au début du formulaire.
+    popup.showModal();
+    popup.scrollTop = 0;
+}
+
+// Ferme la fenetre d'ajout
+function fermerLaine() {
+    document.getElementById("popupLaine").close();
+}
+
+// ========================================
+// GESTION DE LA CAMÉRA
+// ========================================
+
+// Mémorise la caméra et la photo
+let fluxCamera = null;
+let photoActuelle = null;
+
+// Ces compteurs empêchent une ancienne demande de remplacer la photo en cours.
+let demandeCamera = 0;
+let demandePhoto = 0;
+
+// Active la caméra seulement à la demande, sans microphone.
+async function ouvrirCamera() {
+    fermerCamera();
+    const numero = demandeCamera;
+    const bouton = document.getElementById("btnCamera");
+    bouton.disabled = true;
+
+    try {
+        const flux = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false
+        });
+
+        // Si la fenêtre a été fermée entre-temps, coupe ce flux immédiatement.
+        if (numero !== demandeCamera || !document.getElementById("popup" + ciblePhoto).open) {
+            flux.getTracks().forEach(piste => piste.stop());
+            return;
+        }
+
+        fluxCamera = flux;
+        const camera = document.getElementById("camera");
+        camera.srcObject = flux;
+        camera.hidden = false;
+        document.getElementById("controleCamera").hidden = false;
+    } catch (erreur) {
+        if (numero !== demandeCamera) return;
+        fermerCamera();
+        alert("Caméra inaccessible. Vérifiez la permission ou choisissez une photo.");
+    }
+}
+
+// Arrête la caméra, y compris lorsqu'on annule une demande d'accès.
+function fermerCamera() {
+    demandeCamera++;
+    if (fluxCamera) {
+        fluxCamera.getTracks().forEach(piste => piste.stop());
+        fluxCamera = null;
+    }
+    const camera = document.getElementById("camera");
+    camera.srcObject = null;
+    camera.hidden = true;
+    document.getElementById("controleCamera").hidden = true;
+    document.getElementById("btnCamera").disabled = false;
+}
+
+// Le même module passe du formulaire Laine au formulaire Création.
+let ciblePhoto = "Laine";
+
+function attendrePhoto(enCours) {
+    document.getElementById("btnSauver" + ciblePhoto).disabled = enCours;
+}
+
+function effacerPhoto() {
+    demandePhoto++;
+    fermerCamera();
+    attendrePhoto(false);
+    photoActuelle = null;
+    document.getElementById("photoLaine").value = "";
+    const image = document.getElementById("apercuPhoto");
+    image.hidden = true;
+    image.removeAttribute("src");
+    document.getElementById("retirerPhoto").hidden = true;
+}
+
+function preparerPhoto(cible, photo) {
+    ciblePhoto = cible;
+    const zone = document.getElementById("photo" + cible + "Zone");
+    zone.appendChild(document.getElementById("modulePhoto"));
+    effacerPhoto();
+    if (photo) {
+        photoActuelle = photo;
+        afficherPhoto();
+    }
+}
+
+// Coupe la caméra même si on ferme la fenêtre avec Échap.
+for (const cible of ["Laine", "Creation"]) {
+    const fenetre = document.getElementById("popup" + cible);
+    fenetre.addEventListener("close", () => {
+        if (ciblePhoto === cible && !fenetre.open) effacerPhoto();
+    });
+}
+window.addEventListener("pagehide", fermerCamera);
+
+// ========================================
+// CAPTURE ET APERÇU DES PHOTOS
+// ========================================
+
+// Réduit les photos à 800 pixels sur le côté le plus long pour économiser l'espace.
+function redimensionnerPhoto(source, largeur, hauteur) {
+    const ratio = Math.min(1, 800 / Math.max(largeur, hauteur));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(largeur * ratio));
+    canvas.height = Math.max(1, Math.round(hauteur * ratio));
+    const contexte = canvas.getContext("2d");
+    contexte.fillStyle = "white";
+    contexte.fillRect(0, 0, canvas.width, canvas.height);
+    contexte.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.8);
+}
+
+// Prend une photo à partir de la vidéo en direct.
+function capturerPhoto() {
+    const camera = document.getElementById("camera");
+    if (!camera.videoWidth || camera.readyState < 2) return;
+    demandePhoto++;
+    attendrePhoto(false);
+    photoActuelle = redimensionnerPhoto(camera, camera.videoWidth, camera.videoHeight);
+    afficherPhoto();
+    fermerCamera();
+}
+
+// Importe une photo depuis le téléphone ou l'ordinateur.
+async function chargerPhoto(event) {
+    const fichier = event.target.files[0];
+    event.target.value = "";
+    if (!fichier) return;
+    fermerCamera();
+    const numero = ++demandePhoto;
+    attendrePhoto(true);
+    const url = URL.createObjectURL(fichier);
+
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        if (numero !== demandePhoto) return;
+        photoActuelle = redimensionnerPhoto(image, image.naturalWidth, image.naturalHeight);
+        afficherPhoto();
+    } catch (erreur) {
+        if (numero === demandePhoto) alert("Image illisible. Essayez une photo JPEG ou PNG.");
+    } finally {
+        // Libère le fichier temporaire, même si la lecture a échoué.
+        URL.revokeObjectURL(url);
+        if (numero === demandePhoto) attendrePhoto(false);
+    }
+}
+
+// Montre la photo dans le formulaire.
+function afficherPhoto() {
+    const apercu = document.getElementById("apercuPhoto");
+    apercu.src = photoActuelle;
+    apercu.hidden = false;
+    document.getElementById("retirerPhoto").hidden = false;
+}
+
+// ========================================
+// ENREGISTREMENT DES LAINES
+// ========================================
+
+function enregistrerLaine() {
+
+    // Récupère les informations du formulaire
+    const marque = document.getElementById("marqueLaine").value.trim();
+    const nom = document.getElementById("nomLaine").value.trim();
+    const couleur = document.getElementById("couleurLaine").value.trim();
+    const description = document.getElementById("descriptionLaine").value.trim();
+    const categorie = document.getElementById("categorieLaine").value;
+    const poids = document.getElementById("poidsLaine").valueAsNumber;
+    const prix = document.getElementById("prixLaine").valueAsNumber;
+    const magasin = document.getElementById("magasinLaine").value.trim();
+
+    // Vérifie les champs obligatoires
+    if (!marque || !nom || !couleur || categorie === "") {
+        alert("Veuillez remplir les champs obligatoires.");
+        return;
+    }
+
+    // Applique les bornes et les décimales définies dans le HTML.
+    for (const champ of document.querySelectorAll('#popupLaine input[type="number"]')) {
+        if (!champ.reportValidity()) return;
+    }
+
+    // Vérifie le poids et le prix
+    if (!Number.isFinite(poids) || poids <= 0 ||
+        !Number.isFinite(prix) || prix < 0) {
+
+        alert("Veuillez vérifier le poids et le prix.");
+        return;
+    }
+
+    // Ignore les majuscules et les espaces inutiles
+    const normaliser = texte =>
+        texte.trim().replace(/\s+/g, " ").toLowerCase();
+
+    // Vérifie les doublons
+    const doublon = laines.some(laine =>
+        normaliser(laine.marque) === normaliser(marque) &&
+        normaliser(laine.nom) === normaliser(nom) &&
+        normaliser(laine.couleur) === normaliser(couleur) &&
+        laine !== laineEnEdition
+    );
+
+    // Bloque les doublons
+    if (doublon) {
+        alert("Cette laine existe déjà.");
+        return;
+    }
+
+    // Prépare les informations de la laine
+    const nouvelleLaine = {
+        id: laineEnEdition?.id ?? crypto.randomUUID(),
+        marque: marque,
+        nom: nom,
+        couleur: couleur,
+        description: description,
+        categorie: categorie,
+        poids: poids,
+        prix: prix,
+        magasin: magasin,
+        photo: photoActuelle,
+        prixGramme: prix / poids
+    };
+
+    // Prépare la nouvelle liste
+    let nouvelleListe;
+
+    if (laineEnEdition) {
+
+        // Remplace la laine existante
+        nouvelleListe = laines.map(laine =>
+            laine === laineEnEdition ? nouvelleLaine : laine
+        );
+
+    } else {
+
+        // Ajoute une nouvelle laine
+        nouvelleListe = [...laines, nouvelleLaine];
+    }
+
+    // Garde le formulaire ouvert si la sauvegarde échoue.
+    if (!sauvegarderListe("laines", nouvelleListe)) return;
+    laines = nouvelleListe;
+
+    // Réinitialise le mode modification
+    laineEnEdition = null;
+
+    // Ferme le popup
+    fermerLaine();
+
+    // Actualise les cartes
+    afficherLaines();
+}
+
+// ========================================
+// AFFICHAGE DES LAINES
+// ========================================
+
+// Affiche les dollars canadiens avec la virgule décimale.
+const dollars = new Intl.NumberFormat("fr-CA", {
+    style: "currency", currency: "CAD"
+});
+
+function afficherLaines() {
+    const liste = document.getElementById("listeLaines");
+    liste.replaceChildren();
+
+    laines.forEach(laine => {
+        const carte = document.createElement("article");
+        carte.className = "carte-laine";
+
+        // Affiche la photo quand elle existe.
+        if (laine.photo) {
+            const image = document.createElement("img");
+            image.src = laine.photo;
+            image.alt = laine.nom + " — " + laine.couleur;
+            image.loading = "lazy";
+            carte.appendChild(image);
+        }
+
+        // Ajoute le texte sans interpréter les caractères HTML tapés par l'utilisateur.
+        const titre = document.createElement("h3");
+        titre.textContent = laine.marque + " — " + laine.nom;
+        carte.appendChild(titre);
+
+        function ajouterLigne(texte) {
+            const ligne = document.createElement("p");
+            ligne.textContent = texte;
+            carte.appendChild(ligne);
+        }
+
+        ajouterLigne(laine.couleur + " · Catégorie " + laine.categorie);
+        if (laine.description) ajouterLigne(laine.description);
+        ajouterLigne(laine.poids + " g · " + dollars.format(laine.prix));
+        const cout = (laine.prix / laine.poids).toLocaleString("fr-CA", {
+            minimumFractionDigits: 4, maximumFractionDigits: 4
+        });
+        ajouterLigne(cout + " $/g");
+        if (laine.magasin) ajouterLigne(laine.magasin);
+
+        // Réutilise les mêmes styles de boutons que pour les patrons.
+        const modifier = document.createElement("button");
+        modifier.className = "btn-modifier";
+        modifier.textContent = "Modifier";
+        modifier.onclick = () => ouvrirLaine(laine);
+
+        const supprimer = document.createElement("button");
+        supprimer.className = "btn-supprimer";
+        supprimer.textContent = "Supprimer";
+        supprimer.onclick = () => supprimerLaine(laine);
+
+        carte.append(modifier, supprimer);
+        liste.appendChild(carte);
+    });
+}
+
+// Supprime seulement la fiche choisie, après confirmation.
+function supprimerLaine(laine) {
+    // Une laine utilisée doit rester disponible pour les calculs.
+    const liee = creations.find(c => c.materiaux?.some(m => m.id === laine.id));
+    if (liee) {
+        alert("Retirez d’abord cette laine de la création « " + liee.nom + " ».");
+        return;
+    }
+    const nom = laine.marque + " — " + laine.nom + " (" + laine.couleur + ")";
+    if (!confirm("Supprimer la laine « " + nom + " » ?")) return;
+    const nouvelleListe = laines.filter(element => element !== laine);
+    if (!sauvegarderListe("laines", nouvelleListe)) return;
+    laines = nouvelleListe;
+    afficherLaines();
+}
+
+// ========================================
+// GESTION DE L'INVENTAIRE
+// ========================================
+
+// Recupere les creations enregistrees
+let creations = lireListe("jo.creations.v1");
+
+// Memorise la creation en modification
+let creationEnEdition = null;
+
+// Ferme la fenetre d'ajout
+function fermerCreation() {
+    document.getElementById("popupCreation").close();
+}
+
+// ========================================
+// OUVERTURE D'UNE CRÉATION
+// ========================================
+
+function ouvrirCreation(creation = null) {
+
+    // Mémorise la création sélectionnée
+    creationEnEdition = creation;
+
+    const popup = document.getElementById("popupCreation");
+
+    // Change le titre
+    popup.querySelector("h2").textContent =
+        creation ? "Modifier la création" : "Ajouter une création";
+
+    // Charge les patrons
+    const selection = document.getElementById("patronCreation");
+
+    selection.innerHTML = "";
+
+    selection.appendChild(new Option("Sans patron", ""));
+
+    patrons.forEach(patron => {
+        selection.appendChild(new Option(patron.titre, patron.id));
+    });
+
+    // Remplit les informations enregistrées
+    document.getElementById("nomCreation").value = creation?.nom ?? "";
+    selection.value = creation?.patron ?? "";
+    afficherDocumentsCreation();
+    preparerPhoto("Creation", creation?.photo);
+
+    document.getElementById("outilCreation").value = creation?.outil ?? "";
+    document.getElementById("tailleCreation").value = creation?.taille ?? "";
+    document.getElementById("tauxCreation").value = creation?.taux ?? "";
+    document.getElementById("prixCreation").value = creation?.prix ?? "";
+    document.getElementById("quantiteCreation").value = creation?.quantite ?? "";
+
+    // Recharge les informations du calculateur
+    document.getElementById("modeCalcul").value =
+        creation?.modeCalcul ?? "unite";
+
+    document.getElementById("piecesLot").value =
+        creation?.piecesLot ?? "";
+
+    document.getElementById("autresCouts").value =
+        creation?.autresCouts ?? "";
+
+    document.getElementById("commissionCreation").value =
+        creation?.commission ?? "";
+
+    document.getElementById("margeCreation").value = creation?.marge ?? "";
+
+    // Réinitialise les lignes de laine
+    const liste = document.getElementById("lignesLaine");
+
+    liste.replaceChildren();
+
+    // Recharge les laines enregistrées
+    creation?.materiaux?.forEach(materiau => {
+
+        ajouterLigneLaine(materiau);
+    });
+
+    // Recharge le chronomètre
+    seances = [...(creation?.seances ?? [])];
+    debutChrono = creation?.debutChrono ?? null;
+
+    // Actualise les calculs
+    calculerLaines();
+    actualiserBoutonsChrono();
+
+    // Ouvre la fenêtre
+    popup.showModal();
+    popup.scrollTop = 0;
+}
+
+// ========================================
+// DÉSACTIVER LA ROULETTE SUR LES NOMBRES
+// ========================================
+
+// Empêche la modification accidentelle des nombres
+document.addEventListener("wheel", function (event) {
+
+    // Verifie si on survole un champ numerique actif
+    if (event.target.matches('input[type="number"]:focus')
+        && !event.ctrlKey) {
+
+        // Empêche le défilement de la page
+        event.preventDefault();
+    }
+}, { passive: false });
+
+// ========================================
+// PLACEHOLDERS DES CHAMPS
+// ========================================
+
+const placeholders = {
+
+    // Page Patrons
+    titrePatron: "Ex. petite tortue",
+    notesPatron: "Ajouter des notes sur le patron...",
+
+    // Page Laine
+    marqueLaine: "Ex. Bernat",
+    nomLaine: "Ex. Blanket",
+    couleurLaine: "Ex. rose pâle",
+    descriptionLaine: "Description de la laine...",
+    categorieLaine: "Ex. 6",
+    poidsLaine: "Ex. 300",
+    prixLaine: "Ex. 12.99",
+    magasinLaine: "Ex. Michaels",
+
+    // Page Inventaire
+    nomCreation: "Ex. Tortue verte",
+    tailleCreation: "Ex. 4.5 mm",
+    tauxCreation: "Ex. 15.00",
+    prixCreation: "Ex. 35.00",
+    quantiteCreation: "Ex. 5"
+};
+
+// Applique les placeholders automatiquement
+Object.entries(placeholders).forEach(([id, texte]) => {
+
+    // Recherche le champ correspondant
+    const champ = document.getElementById(id);
+
+    // Ajoute l’exemple si le champ existe
+    if (champ) {
+        champ.placeholder = texte;
+    }
+});
+
+// ========================================
+// AJOUT DES LAINES DANS L'INVENTAIRE
+// ========================================
+
+function ajouterLigneLaine(materiau = null) {
+    const liste = document.getElementById("lignesLaine");
+    const utilisees = Array.from(liste.querySelectorAll("select"), champ => champ.value);
+    const disponible = laines.find(l => !utilisees.includes(l.id));
+    if (!materiau && !disponible) {
+        alert(laines.length ? "Toutes les laines sont déjà sélectionnées." : "Enregistrez d’abord une laine.");
+        return;
+    }
+
+    const ligne = document.createElement("div");
+    ligne.className = "ligne-laine";
+    const choix = document.createElement("select");
+    choix.setAttribute("aria-label", "Laine utilisée");
+    laines.forEach(l => choix.appendChild(new Option(
+        [l.marque, l.nom, l.couleur].join(" – "), l.id
+    )));
+    // Signale les anciennes références manquantes sans les retirer en silence.
+    if (materiau && !laines.some(l => l.id === materiau.id)) {
+        choix.appendChild(new Option("Laine introuvable – à remplacer", ""));
+    }
+    choix.value = materiau ? materiau.id : disponible.id;
+    if (choix.selectedIndex < 0) choix.value = "";
+
+    const grammes = document.createElement("input");
+    grammes.type = "number";
+    grammes.min = grammes.step = "0.01";
+    grammes.required = true;
+    grammes.setAttribute("aria-label", "Grammes utilisés");
+    grammes.placeholder = "Grammes";
+    grammes.value = materiau?.grammes ?? "";
+
+    const cout = document.createElement("span");
+    cout.className = "cout-laine";
+    const retirer = boutonAction("×", "retirer-laine", () => {
+        ligne.remove();
+        calculerLaines();
+    });
+    retirer.setAttribute("aria-label", "Retirer cette laine");
+    choix.onchange = grammes.oninput = calculerLaines;
+    ligne.append(choix, grammes, cout, retirer);
+    liste.appendChild(ligne);
+    if (!materiau) calculerLaines();
+}
+
+let coutLaineActuel = 0;
+let erreurLaine = "";
+
+// Le poids indiqué ici sert seulement à calculer le coût de la création.
+function calculerLaines() {
+    let poids = 0;
+    coutLaineActuel = 0;
+    erreurLaine = "";
+    const lignes = Array.from(document.querySelectorAll(".ligne-laine"));
+    const selections = lignes.map(l => l.querySelector("select").value);
+    for (const ligne of lignes) {
+        const choix = ligne.querySelector("select");
+        for (const option of choix.options) {
+            option.disabled = option.value !== choix.value && selections.includes(option.value);
+        }
+        const laine = laines.find(l => l.id === choix.value);
+        const champ = ligne.querySelector("input");
+        const grammes = champ.valueAsNumber;
+        const tarif = Number(laine?.prixGramme ?? (laine?.prix / laine?.poids));
+        let cout = 0;
+        if (!laine || !Number.isFinite(tarif) || tarif < 0) {
+            erreurLaine = "Vérifiez la laine sélectionnée et son prix.";
+        } else if (!champ.validity.valid || !(grammes > 0)) {
+            erreurLaine = "Indiquez les grammes utilisés pour chaque laine.";
+        } else {
+            cout = grammes * tarif;
+            poids += grammes;
+            coutLaineActuel += cout;
+        }
+        ligne.querySelector(".cout-laine").textContent = dollars.format(cout);
+    }
+    if (new Set(selections).size !== lignes.length) erreurLaine = "Une laine est sélectionnée deux fois.";
+    document.getElementById("totalLaine").textContent =
+        "Total : " + poids.toLocaleString("fr-CA") + " g — " + dollars.format(coutLaineActuel);
+    actualiserPrix();
+    return coutLaineActuel;
+}
+
+// ========================================
+// SAUVEGARDE DES CRÉATIONS
+// ========================================
+let seances = [];
+let debutChrono = null;
+let intervalleChrono = null;
+
+function valeur(id) {
+    return document.getElementById(id).value;
+}
+
+function memoriserCreation(fiche) {
+    const liste = creationEnEdition
+        ? creations.map(c => c.id === fiche.id ? fiche : c)
+        : [...creations, fiche];
+    if (!sauvegarderListe("jo.creations.v1", liste)) return false;
+    creations = liste;
+    creationEnEdition = fiche;
+    afficherCreations();
+    return true;
+}
+
+// Une création garde son identifiant, sa photo et son propre tarif.
+function enregistrerCreation(fermer = true, terminee = creationEnEdition?.terminee ?? false, chrono = false) {
+    const nom = valeur("nomCreation").trim();
+    const normaliser = texte => texte.trim().replace(/\s+/g, " ").toLowerCase();
+    calculerLaines();
+    const doublon = creations.some(c =>
+        c.id !== creationEnEdition?.id && normaliser(c.nom) === normaliser(nom)
+    );
+    let erreur = erreurPrix();
+    if (document.getElementById("btnSauverCreation").disabled) erreur = "Attendez la fin du chargement de la photo.";
+    if (doublon) erreur = "Cette création existe déjà.";
+    if (!nom) erreur = "Entrez un nom pour la création.";
+    if (erreur && chrono && creationEnEdition) {
+        // Pendant la saisie, une erreur de prix ne doit jamais bloquer Pause.
+        const ok = memoriserCreation({ ...creationEnEdition, seances: [...seances], debutChrono });
+        if (ok) alert("Temps sauvegardé. Pour enregistrer les autres modifications, corrigez ce point. " + erreur);
+        return ok;
+    }
+    if (erreur) {
+        alert(erreur);
+        return false;
+    }
+
+    const materiaux = Array.from(document.querySelectorAll(".ligne-laine"), ligne => ({
+        id: ligne.querySelector("select").value,
+        grammes: ligne.querySelector("input").value
+    }));
+
+    const fiche = {
+        ...creationEnEdition,
+        id: creationEnEdition?.id ?? crypto.randomUUID(),
+        nom, photo: photoActuelle, materiaux, coutLaine: coutLaineActuel,
+        patron: valeur("patronCreation"),
+        outil: valeur("outilCreation"),
+        taille: valeur("tailleCreation"),
+        taux: valeur("tauxCreation"),
+        prix: valeur("prixCreation"),
+        quantite: valeur("quantiteCreation"),
+        modeCalcul: valeur("modeCalcul"),
+        piecesLot: valeur("piecesLot"),
+        autresCouts: valeur("autresCouts"),
+        commission: valeur("commissionCreation"),
+        marge: valeur("margeCreation"),
+        seances: [...seances], debutChrono, terminee
+    };
+    if (!memoriserCreation(fiche)) return false;
+    if (fermer) fermerCreation();
+    return true;
+}
+
+// Sur une fiche existante, le chrono peut toujours être mis en pause,
+// même si un autre champ du formulaire est en cours de modification.
+// Sauvegarde le temps sans modifier le statut
+// de la création
+function enregistrerTemps() {
+
+    return enregistrerCreation(
+        false,
+        creationEnEdition?.terminee ?? false,
+        true
+    );
+}
+
+function supprimerCreation(creation) {
+
+    // Vérifie si la création possède une vente active
+    if (ventes.some(v =>
+        !v.annulee &&
+        v.lignes.some(l => l.id === creation.id)
+    )) {
+
+        alert(
+            "Cette création est liée à une vente. " +
+            "Mets son stock à zéro pour la retirer de la vente."
+        );
+
+        return;
+    }
+
+    const avertissement = creation.debutChrono != null ? "Le chronomètre est en marche. " : "";
+    if (!confirm(avertissement + "Supprimer « " + creation.nom + " », sa photo et toutes ses séances ?")) return;
+    const liste = creations.filter(c => c.id !== creation.id);
+    if (!sauvegarderListe("jo.creations.v1", liste)) return;
+    creations = liste;
+    if (creationEnEdition?.id === creation.id) {
+        clearInterval(intervalleChrono);
+        creationEnEdition = null;
+        debutChrono = null;
+        seances = [];
+    }
+    afficherCreations();
+}
+
+function afficherCreations() {
+    const liste = document.getElementById("listeCreations");
+    liste.replaceChildren();
+    for (const creation of creations) {
+        const carte = document.createElement("article");
+        carte.className = "carte-patron carte-creation";
+        if (creation.photo) {
+            const image = document.createElement("img");
+            image.src = creation.photo;
+            image.alt = creation.nom;
+            image.loading = "lazy";
+            carte.append(image);
+        }
+        const titre = document.createElement("h3");
+        titre.textContent = creation.nom;
+        const statut = document.createElement("p");
+        if (creation.terminee) statut.textContent = "✓ Terminée";
+        else if (creation.debutChrono != null) statut.textContent = "▶ En fabrication";
+        else if (creation.seances?.length) statut.textContent = "Ⅱ En pause";
+        else statut.textContent = "Non commencée";
+        carte.append(titre, statut);
+
+        const infos = [];
+        if (creation.prix != null && creation.prix !== "") infos.push(dollars.format(creation.prix));
+        if (creation.quantite != null && creation.quantite !== "") infos.push("Stock : " + creation.quantite);
+        if (infos.length) {
+            const detail = document.createElement("p");
+            detail.textContent = infos.join(" · ");
+            carte.append(detail);
+        }
+        carte.append(
+            boutonAction("Ouvrir", "btn-modifier", () => ouvrirCreation(creation)),
+            boutonAction("Supprimer", "btn-supprimer", () => supprimerCreation(creation))
+        );
+        liste.append(carte);
+    }
+}
+
+// ========================================
+// CHRONOMÈTRE ET TEMPS CUMULÉ
+// ========================================
+function calculerTempsTotal() {
+    // On additionne les millisecondes avant de convertir le total en secondes.
+    let total = seances.reduce((somme, s) => somme + (s.fin - s.debut), 0);
+    if (debutChrono !== null) total += Math.max(0, Date.now() - debutChrono);
+    return Math.floor(total / 1000);
+}
+
+function formaterTemps(total) {
+    const heures = Math.floor(total / 3600);
+    const minutes = Math.floor(total / 60) % 60;
+    return [heures, minutes, total % 60].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+function actualiserChrono() {
+    document.getElementById("tempsCumule").textContent = formaterTemps(calculerTempsTotal());
+    actualiserPrix();
+}
+
+function demarrerChrono() {
+    if (debutChrono !== null || creationEnEdition?.terminee) return;
+    const actif = creations.find(c => c.debutChrono != null && c.id !== creationEnEdition?.id);
+    if (actif) {
+        alert("Mettez d’abord en pause « " + actif.nom + " ».");
+        return;
+    }
+    debutChrono = Date.now();
+    if (!enregistrerTemps()) debutChrono = null;
+    actualiserBoutonsChrono();
+}
+
+// Si une écriture échoue, le chrono et son journal reprennent leur état précédent.
+function pauseChrono(terminer = false) {
+    if (debutChrono === null && !terminer) return;
+    const depart = debutChrono;
+    const avant = seances;
+    const fin = Date.now();
+    if (depart !== null && fin > depart) seances = [...avant, { debut: depart, fin }];
+    debutChrono = null;
+    const succes = terminer ? enregistrerCreation(true, true) : enregistrerTemps();
+    if (!succes) {
+        debutChrono = depart;
+        seances = avant;
+    }
+    actualiserBoutonsChrono();
+}
+
+function terminerCreation() {
+    if (creationEnEdition?.terminee) {
+        if (confirm("Rouvrir cette création ?")) enregistrerCreation(true, false);
+    } else if (confirm("Terminer cette création et enregistrer le travail ?")) {
+        pauseChrono(true);
+    }
+}
+
+function actualiserBoutonsChrono() {
+    clearInterval(intervalleChrono);
+    const actif = debutChrono !== null;
+    const terminee = creationEnEdition?.terminee ?? false;
+    const depart = document.getElementById("btnDemarrer");
+    depart.disabled = actif || terminee;
+    depart.textContent = seances.length ? "▶ Reprendre" : "▶ Démarrer";
+    document.getElementById("btnPause").disabled = !actif || terminee;
+    document.getElementById("btnTerminer").textContent = terminee ? "↩ Rouvrir" : "✓ Terminer";
+
+    // Active le bouton d'ajout manuel des séances
+    const ajouter = document.getElementById("ajouterSeance");
+
+    ajouter.disabled = false;
+    ajouter.onclick = () => ouvrirSeance();
+
+    document.getElementById("infoChrono").textContent = terminee
+        ? "Rouvrez la création pour corriger les séances."
+        : actif ? "Le chrono continue même après fermeture. Mettez-le en pause pour corriger les séances."
+            : "Chaque action du chrono sauvegarde la fiche. Après une modification manuelle, cliquez sur Enregistrer.";
+    if (actif) intervalleChrono = setInterval(actualiserChrono, 1000);
+    actualiserChrono();
+    afficherJournal();
+}
+
+// Fermer la fenêtre arrête seulement le rafraîchissement de l'écran.
+document.getElementById("popupCreation").addEventListener("close", () => {
+    if (!document.getElementById("popupCreation").open) clearInterval(intervalleChrono);
+});
+
+// ========================================
+// AJOUT, CORRECTION ET RETRAIT DES SÉANCES
+// ========================================
+let indexSeance = -1;
+const fenetreSeance = document.getElementById("popupSeance");
+
+function afficherJournal() {
+    const journal = document.getElementById("journal");
+    journal.replaceChildren();
+    seances.forEach((s, index) => {
+        const ligne = document.createElement("div");
+        ligne.className = "seance";
+        const heure = document.createElement("span");
+        heure.textContent = new Date(s.debut).toLocaleString("fr-CA") + " → " +
+            new Date(s.fin).toLocaleString("fr-CA");
+        const duree = document.createElement("strong");
+        duree.textContent = formaterTemps(Math.floor((s.fin - s.debut) / 1000));
+        ligne.append(heure, duree);
+        if (debutChrono === null && !creationEnEdition?.terminee) {
+            const actions = document.createElement("div");
+            actions.append(
+                boutonAction("Modifier", "btn-modifier", () => ouvrirSeance(index)),
+                boutonAction("Supprimer", "btn-supprimer", () => supprimerSeance(index))
+            );
+            ligne.append(actions);
+        }
+        journal.append(ligne);
+    });
+}
+
+// Un champ datetime-local représente l’heure locale, sans suffixe UTC.
+function dateLocale(ms) {
+    const date = new Date(ms);
+    return new Date(ms - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+}
+
+// ========================================
+// OUVERTURE D'UNE SÉANCE MANUELLE
+// ========================================
+
+function ouvrirSeance(index = -1) {
+
+    // Empêche de modifier une ancienne séance
+    // pendant que le chrono fonctionne
+    if (index >= 0 && (debutChrono !== null ||
+        creationEnEdition?.terminee)) return;
+
+    // Vérifie que la création possède un nom
+    if (!valeur("nomCreation").trim()) {
+
+        alert("Veuillez entrer un nom de création.");
+
+        document.getElementById("nomCreation").focus();
+
+        return;
+    }
+
+    // Mémorise la séance sélectionnée
+    indexSeance = index;
+
+    const s = seances[index];
+
+    // Utilise l'heure actuelle ou le début du chrono
+    const finProposee = debutChrono ?? Date.now();
+
+    // Modifie le titre de la fenêtre
+    document.getElementById("titreSeance").textContent =
+        s ? "Modifier la séance" : "Ajouter une séance";
+
+    // Remplit la date de début
+    document.getElementById("debutSeance").value =
+        s ? dateLocale(s.debut) : "";
+
+    // Remplit la date de fin
+    document.getElementById("finSeance").value =
+        dateLocale(s?.fin ?? finProposee);
+
+    // Vérifie les informations
+    verifierSeance();
+
+    // Ouvre la fenêtre
+    fenetreSeance.showModal();
+}
+
+function fermerSeance() {
+    fenetreSeance.close();
+}
+
+// Conserve les fractions de seconde du chrono si l’heure n’a pas été modifiée.
+function lireHeure(id, originale) {
+    const texte = valeur(id);
+    if (!texte) return NaN;
+    const instant = new Date(texte).getTime();
+    if (!Number.isFinite(instant)) return NaN;
+    if (originale != null && dateLocale(instant) === dateLocale(originale)) return originale;
+    return instant;
+}
+
+function verifierSeance() {
+    const ancienne = seances[indexSeance];
+    const debut = lireHeure("debutSeance", ancienne?.debut);
+    const fin = lireHeure("finSeance", ancienne?.fin);
+    let erreur = "";
+    if (!Number.isFinite(debut) || !Number.isFinite(fin)) erreur = "Complétez les deux dates et heures.";
+    else if (fin <= debut) erreur = "La fin doit être après le début.";
+    else if (fin > Date.now()) erreur = "La séance ne peut pas se terminer dans le futur.";
+    // Empêche une séance de chevaucher le chrono actif
+    else if (debutChrono !== null && fin > debutChrono) {
+
+        erreur = "Cette séance chevauche le chronomètre en marche.";
+    }
+    else if (seances.some((s, i) => i !== indexSeance && debut < s.fin && fin > s.debut)) {
+        erreur = "Cette période chevauche une autre séance.";
+    }
+    const info = document.getElementById("dureeSeance");
+    info.textContent = erreur || "Durée : " + formaterTemps(Math.floor((fin - debut) / 1000));
+    info.className = erreur ? "avertissement" : "";
+    return erreur ? null : { debut, fin };
+}
+
+for (const id of ["debutSeance", "finSeance"]) {
+    document.getElementById(id).addEventListener("input", verifierSeance);
+}
+
+function remplacerSeances(liste) {
+    const avant = seances;
+    seances = liste.sort((a, b) => a.debut - b.debut);
+    const ok = enregistrerTemps();
+    if (!ok) seances = avant;
+    actualiserBoutonsChrono();
+    return ok;
+}
+
+// ========================================
+// ENREGISTREMENT D'UNE SÉANCE
+// ========================================
+
+function enregistrerSeance() {
+
+    // Vérifie les dates et les heures
+    const s = verifierSeance();
+
+    // Arrête si les informations sont invalides
+    if (!s) return;
+
+    // Protège les séances existantes
+    if (indexSeance >= 0 && (debutChrono !== null ||
+        creationEnEdition?.terminee)) return;
+
+    // Copie les séances existantes
+    const liste = [...seances];
+
+    // Ajoute ou modifie une séance
+    if (indexSeance < 0) {
+        liste.push(s);
+    } else {
+        liste[indexSeance] = s;
+    }
+
+    // Sauvegarde et ferme la fenêtre
+    if (remplacerSeances(liste)) {
+        fermerSeance();
+    }
+}
+
+function supprimerSeance(index) {
+    if (debutChrono !== null || creationEnEdition?.terminee) return;
+    if (!confirm("Supprimer uniquement cette séance et recalculer le temps ?")) return;
+    remplacerSeances(seances.filter((s, i) => i !== index));
+}
+
+// ========================================
+// TARIF HORAIRE ET PRIX DE VENTE PAR UNITÉ
+// ========================================
+let prixSuggere = null;
+const champsPrix = ["modeCalcul", "piecesLot", "tauxCreation", "autresCouts",
+    "commissionCreation", "margeCreation", "prixCreation", "quantiteCreation"];
+
+function erreurPrix() {
+    if (erreurLaine) return erreurLaine;
+    const lot = valeur("modeCalcul") === "lot";
+    if (lot && !valeur("piecesLot")) return "Entrez le nombre de pièces du lot.";
+    for (const id of champsPrix) {
+        if (id === "piecesLot" && !lot) continue;
+        if (!document.getElementById(id).validity.valid) {
+            const nom = document.querySelector('label[for="' + id + '"]').textContent.trim();
+            return "Valeur à vérifier : " + nom;
+        }
+    }
+    const somme = Number(valeur("commissionCreation")) + Number(valeur("margeCreation"));
+    if (somme >= 100) return "La commission et la marge doivent totaliser moins de 100 %.";
+    return "";
+}
+
+function cents(montant) {
+    return Math.round(montant * 100 + 1e-8);
+}
+
+// Le stock ne change jamais le prix. Seul le nombre de pièces du lot
+// répartit les frais et le temps de fabrication entre les articles.
+function calculerPrix(totalSecondes, coutLaine, autres, pieces, taux, commission, marge) {
+    const secondes = totalSecondes / pieces;
+    const travail = secondes / 3600 * taux;
+    const materiaux = (coutLaine + autres) / pieces;
+
+    // Les deux pourcentages portent sur le prix payé par le client.
+    // On arrondit le prix conseillé au cent supérieur, une seule fois.
+    const partDisponible = 1 - (commission + marge) / 100;
+    // Si les deux montants affichés sont arrondis vers le haut, on les couvre aussi.
+    const base = Math.max((materiaux + travail) * 100, cents(materiaux) + cents(travail));
+    const prix = Math.ceil(base / partDisponible - 1e-8) / 100;
+    return { secondes, travail, materiaux, prix };
+}
+
+function actualiserPrix() {
+    const lot = valeur("modeCalcul") === "lot";
+    document.getElementById("zoneLot").hidden = !lot;
+    const bilan = document.getElementById("bilanCreation");
+    const bouton = document.getElementById("btnPrixSuggere");
+    const erreur = erreurPrix();
+    if (erreur) {
+        bilan.textContent = erreur;
+        prixSuggere = null;
+        bouton.disabled = true;
+        return;
+    }
+
+    const pieces = lot ? Number(valeur("piecesLot")) : 1;
+    const taux = Number(valeur("tauxCreation"));
+    const autres = Number(valeur("autresCouts"));
+    const commission = Number(valeur("commissionCreation"));
+    const marge = Number(valeur("margeCreation"));
+    const calcul = calculerPrix(calculerTempsTotal(), coutLaineActuel, autres, pieces, taux, commission, marge);
+    prixSuggere = calcul.prix;
+    bouton.disabled = !(prixSuggere > 0);
+    bilan.replaceChildren();
+
+    // Les montants affichés et soustraits ici sont arrondis au cent.
+    const argent = montant => dollars.format(montant / 100);
+    const travail = cents(calcul.travail);
+    const depenses = cents(calcul.materiaux);
+
+    function resultat(nom, texte, classe = "") {
+        const ligne = document.createElement("div");
+        ligne.className = "ligne-prix " + classe;
+        const etiquette = document.createElement("span");
+        etiquette.textContent = nom;
+        const montant = document.createElement("strong");
+        montant.textContent = texte;
+        ligne.append(etiquette, montant);
+        bilan.append(ligne);
+    }
+
+    resultat("Laine / unité", dollars.format(coutLaineActuel / pieces));
+    resultat("Autres coûts / unité", dollars.format(autres / pieces));
+    resultat("Total des dépenses / unité", argent(depenses));
+    resultat("Temps / unité", formaterTemps(Math.round(calcul.secondes)));
+    resultat("Travail facturé à " + dollars.format(taux) + "/h", argent(travail));
+    resultat("Prix suggéré / unité", dollars.format(prixSuggere), "prix-suggere");
+    const prevu = cents(prixSuggere) - cents(prixSuggere * commission / 100) - depenses - travail;
+    resultat("Profit prévu en plus du travail", argent(prevu));
+
+    // Le prix choisi peut être différent de la suggestion.
+    if (valeur("prixCreation") !== "") {
+        const vente = Number(valeur("prixCreation"));
+        const frais = cents(vente * commission / 100);
+        const revenu = cents(vente) - frais - depenses;
+        const profit = revenu - travail;
+        resultat("Prix de vente choisi", dollars.format(vente), "prix-choisi");
+        resultat("Commission", argent(frais));
+        resultat("Revenu après dépenses et commission", argent(revenu));
+        resultat(profit < 0 ? "Manque pour couvrir le tarif" : "Profit en plus du travail",
+            argent(profit), profit < 0 ? "profit-negatif" : "profit-positif");
+    }
+}
+
+// Seul ce bouton remplace le prix saisi à la main.
+function appliquerPrixSuggere() {
+    actualiserPrix();
+    if (!(prixSuggere > 0)) return;
+    document.getElementById("prixCreation").value = prixSuggere.toFixed(2);
+    actualiserPrix();
+}
+
+for (const id of champsPrix) {
+    document.getElementById(id).addEventListener("input", actualiserPrix);
+}
+
+// Recharge les fiches une fois tous les éléments du site initialisés.
+afficherPatrons();
+afficherLaines();
+afficherCreations();
+
+// ========================================
+// GESTION DES VENTES
+// ========================================
+
+// Clé de sauvegarde des ventes
+const cleVentes = "jo.ventes.v1";
+
+// Récupère les ventes enregistrées
+let ventes = lireListe(cleVentes);
+
+// Raccourci pour récupérer un élément HTML
+const zone = id => document.getElementById(id);
+
+// Convertit les cents en dollars canadiens
+const argentVente = n => dollars.format(n / 100);
+
+// Mémorise les articles du panier
+let panier = [];
+
+// Ferme la fenêtre de vente
+function fermerVente() {
+    zone("popupVente").close();
+}
+
+// ========================================
+// OUVERTURE D'UNE NOUVELLE VENTE
+// ========================================
+
+function ouvrirVente() {
+
+    // ========================================
+    // RÉINITIALISATION DU FORMULAIRE DE VENTE
+    // ========================================
+
+    // Vide le panier
+    panier = [];
+
+    // Supprime les anciennes lignes
+    zone("panierVente").replaceChildren();
+
+    // Réinitialise le type de vente
+    zone("typeVente").value = "Marché";
+
+    // Réinitialise le paiement
+    zone("paiementVente").value = "Comptant";
+
+    // Vide le nom du marché ou de la boutique
+    zone("lieuVente").value = "";
+
+    // Réinitialise les informations du client
+    zone("clientVente").value = "";
+    zone("courrielVente").value = "";
+
+    // Réinitialise les ajustements du prix
+    zone("rabaisVente").value = "";
+    zone("livraisonVente").value = "";
+
+    // Parcourt les créations de l'inventaire
+    for (const c of creations) {
+
+        // Ignore les articles sans stock ou sans prix
+        if (!(Number(c.quantite) > 0 &&
+            Number(c.prix) > 0)) continue;
+
+        // Crée une ligne pour chaque article
+        const ligne = document.createElement("label");
+
+        // Affiche le nom, le prix et le stock
+        ligne.textContent =
+            c.nom + " · " +
+            dollars.format(c.prix) +
+            " · Stock " + c.quantite;
+
+        // Crée le champ de quantité
+        const champ = document.createElement("input");
+
+        champ.type = "number";
+        champ.min = "1";
+        champ.max = c.quantite;
+        champ.step = "1";
+        champ.placeholder = "Qté";
+
+        // Recalcule le total lors d'un changement
+        champ.oninput = totalPanier;
+
+        // Ajoute le champ à la ligne
+        ligne.append(champ);
+
+        // Ajoute la ligne au panier
+        zone("panierVente").append(ligne);
+
+        // Mémorise la création et son champ
+        panier.push({ c, champ });
+    }
+
+    // Vérifie si des articles sont disponibles
+    if (!panier.length) {
+
+        alert("Ajoutez un prix et du stock dans Inventaire.");
+
+        return;
+    }
+
+    // Calcule le total initial
+    totalPanier();
+
+    // Ouvre la fenêtre
+    zone("popupVente").showModal();
+
+    // Remonte automatiquement au début du formulaire
+    zone("popupVente").scrollTop = 0;
+}
+
+// ========================================
+// CALCUL AUTOMATIQUE DU PANIER
+// ========================================
+
+function totalPanier() {
+
+    // Liste des articles sélectionnés
+    const lignes = [];
+
+    // Initialise les montants
+    let total = 0;
+    let frais = 0;
+    let profit = 0;
+
+    // Vérifie si la vente est en boutique
+    const boutique =
+        valeur("typeVente") === "Boutique";
+
+    // Désactive le bouton au départ
+    const bouton = zone("validerVente");
+
+    bouton.disabled = true;
+
+    // Parcourt les articles du panier
+    for (const { c, champ } of panier) {
+
+        // Vérifie que la quantité est valide
+        if (!champ.validity.valid) {
+
+            zone("totalVente").textContent =
+                "Vérifie la quantité de " + c.nom;
+
+            return;
+        }
+
+        // Récupère la quantité
+        const q = Number(champ.value);
+
+        // Ignore les articles non sélectionnés
+        if (!q) continue;
+
+        // Prix unitaire en cents
+        const prix = cents(Number(c.prix));
+
+        // Prix total de cet article
+        const montant = prix * q;
+
+        // Calcule la commission de la boutique
+        const commission = boutique
+            ? Math.round(
+                montant * Number(c.commission || 0) / 100
+            )
+            : 0;
+
+        // Vérifie si la création provient d'un lot
+        const pieces = c.modeCalcul === "lot"
+            ? Number(c.piecesLot)
+            : 1;
+
+        // Additionne les séances de fabrication terminées
+        const temps = (c.seances || []).reduce(
+            (s, a) => s + (a.fin - a.debut), 0
+        );
+
+        // Réutilise le calculateur de l'inventaire
+        const couts = calculerPrix(
+            Math.floor(temps / 1000),
+            Number(c.coutLaine || 0),
+            Number(c.autresCouts || 0),
+            pieces,
+            Number(c.taux || 0),
+            0,
+            0
+        );
+
+        // Enregistre les informations de l'article
+        lignes.push({
+            id: c.id,
+            nom: c.nom,
+            q: q,
+            prix: prix
+        });
+
+        // Additionne les montants
+        total += montant;
+
+        frais += commission;
+
+        // Calcule le profit après les dépenses
+        // et la rémunération du travail
+        profit += montant - commission -
+            q * (
+                cents(couts.materiaux) +
+                cents(couts.travail)
+            );
+    }
+
+    // ========================================
+    // CALCUL DU RABAIS ET DE LA LIVRAISON
+    // ========================================
+
+    // Conserve le montant avant les ajustements
+    const sousTotal = total;
+
+    // Récupère le rabais en cents
+    const rabais = cents(
+        Number(valeur("rabaisVente"))
+    );
+
+    // Récupère la livraison en cents
+    const livraison = cents(
+        Number(valeur("livraisonVente"))
+    );
+
+    // Vérifie les montants
+    if (!zone("rabaisVente").validity.valid ||
+        !zone("livraisonVente").validity.valid ||
+        rabais > sousTotal) {
+
+        zone("totalVente").textContent =
+            "Vérifie le rabais et la livraison.";
+
+        return;
+    }
+
+    // Calcule le montant final de la facture
+    total = sousTotal - rabais + livraison;
+
+    // Le rabais réduit le profit
+    profit -= rabais;
+
+    // Active le bouton si le panier contient un article
+    bouton.disabled = !lignes.length;
+
+    // Affiche les résultats
+    zone("totalVente").textContent =
+        "À payer  " + argentVente(total) +
+        "\nCommission  " + argentVente(frais) +
+        "\nProfit après travail  " + argentVente(profit);
+
+    // Retourne toutes les informations du panier
+    return {
+        lignes,
+        total,
+        frais,
+        profit,
+        sousTotal,
+        rabais,
+        livraison
+    };
+}
+
+// ========================================
+// MISE À JOUR DU STOCK
+// ========================================
+
+function sauverVente(liste, lignes, sens) {
+
+    // Prépare le nouvel inventaire
+    const stock = creations.map(c => {
+
+        // Recherche la création dans la transaction
+        const ligne = lignes.find(l => l.id === c.id);
+
+        // Modifie uniquement les articles concernés
+        return ligne ? {
+
+            ...c,
+
+            // -1 pour vendre
+            // +1 pour remettre en stock
+            quantite: String(
+                Number(c.quantite) + sens * ligne.q
+            )
+
+        } : c;
+
+    });
+
+    // Sauvegarde les ventes
+    if (!sauvegarderListe(cleVentes, liste)) {
+        return false;
+    }
+
+    // Sauvegarde le nouvel inventaire
+    if (!sauvegarderListe("jo.creations.v1", stock)) {
+
+        // Restaure les ventes si la sauvegarde échoue
+        sauvegarderListe(cleVentes, ventes);
+
+        return false;
+    }
+
+    // Met à jour les données en mémoire
+    ventes = liste;
+    creations = stock;
+
+    // Actualise les deux pages
+    afficherCreations();
+    afficherVentes();
+
+    return true;
+}
+
+// ========================================
+// ENREGISTREMENT D'UNE VENTE
+// ========================================
+
+function enregistrerVente() {
+
+    // Empêche une deuxième sauvegarde après fermeture
+    if (!zone("popupVente").open) return;
+
+    // Récupère le nom du marché ou de la boutique
+    const nom = valeur("lieuVente")
+        .trim()
+        .replace(/\s+/g, " ");
+
+    // Vérifie le nom
+    if (!nom) {
+
+        alert("Entre le nom du marché ou de la boutique.");
+
+        return;
+    }
+
+    // Vérifie le format du courriel si un courriel est entré
+    if (!zone("courrielVente").reportValidity()) {
+        return;
+    }
+
+    // Récupère le contenu du panier
+    const ticket = totalPanier();
+
+    // Vérifie que le panier contient des articles
+    if (!ticket?.lignes.length) return;
+
+    // Crée la transaction
+    const vente = {
+
+        // Récupère les calculs du panier
+        ...ticket,
+
+        // Génère le numéro de facture
+        numero: ventes.length + 1,
+
+        // Date automatique
+        date: new Date().toLocaleDateString("fr-CA"),
+
+        // Lieu de la vente
+        lieu: valeur("typeVente") + " · " + nom,
+
+        // Informations du client
+        client: valeur("clientVente").trim(),
+        courriel: valeur("courrielVente").trim(),
+
+
+        // Méthode de paiement
+        paiement: valeur("paiementVente")
+    };
+
+    // Sauvegarde et retire les articles du stock
+    if (sauverVente([vente, ...ventes], vente.lignes, -1)) {
+
+        fermerVente();
+    }
+}
+
+// ========================================
+// ANNULATION D'UNE VENTE
+// ========================================
+
+function annulerVente(v) {
+
+    // Empêche d'annuler deux fois la même vente
+    if (v.annulee || !ventes.includes(v)) return;
+
+    // Demande confirmation
+    if (!confirm(
+        "Annuler la vente nº " + v.numero +
+        " et remettre les articles en stock ?"
+    )) return;
+
+    // Marque la transaction comme annulée
+    const liste = ventes.map(x =>
+
+        x === v
+
+            ? { ...x, annulee: true }
+
+            : x
+    );
+
+    // Remet les articles en inventaire
+    sauverVente(liste, v.lignes, 1);
+}
+
+// ========================================
+// CRÉATION DES CARTES DE VENTE
+// ========================================
+
+function carteVente(v) {
+
+    // Crée la carte
+    const carte = document.createElement("article");
+
+    carte.className = "carte-patron ticketJo";
+
+    // Génère un numéro de facture professionnel
+    // Exemple : JO-2026-0001
+    const numero =
+        "JO-" +
+        v.date.slice(0, 4) +
+        "-" +
+        String(v.numero).padStart(4, "0");
+
+    // Prépare la liste des articles vendus
+    const articles = v.lignes.map(l =>
+        l.q + " × " + l.nom
+    ).join(" · ");
+
+    // Fonction pour ajouter une ligne à la carte
+    function ligne(classe, texte) {
+
+        const element = document.createElement("div");
+
+        element.className = classe;
+
+        element.textContent = texte;
+
+        carte.append(element);
+    }
+
+    // Numéro de facture
+    ligne("refJo", numero);
+
+    // Montant total
+    ligne("montantJo", argentVente(v.total));
+
+    // Date et lieu
+    ligne("metaJo", v.date + " · " + v.lieu);
+
+    // Affiche le client si disponible
+    if (v.client) {
+        ligne("metaJo", v.client);
+    }
+
+    // Articles achetés
+    ligne("articlesJo", articles);
+
+    // Affiche le statut de la transaction
+    ligne(
+        v.annulee ? "annuleJo" : "payeJo",
+
+        v.annulee
+            ? "Annulée"
+            : "Payée · " + v.paiement
+    );
+
+    // Boutons des ventes actives
+    if (!v.annulee) {
+
+        // Ouvre la facture dans un nouvel onglet
+        carte.append(
+
+            boutonAction(
+                "Voir la facture",
+                "btn-modifier",
+
+                () => {
+
+                    window.open(
+                        "facture.html?id=" +
+                        encodeURIComponent(v.numero),
+                        "_blank",
+                        "noopener"
+                    );
+                }
+            )
+        );
+
+        // Bouton pour annuler la transaction
+        carte.append(
+
+            boutonAction(
+                "Annuler la vente",
+                "btn-supprimer",
+                () => annulerVente(v)
+            )
+        );
+    }
+
+    // Retourne la carte terminée
+    return carte;
+}
+
+// ========================================
+// AFFICHAGE DE L'HISTORIQUE DES VENTES
+// ========================================
+
+function afficherVentes() {
+
+    // Récupère les zones d'affichage
+    const historique = zone("historiqueVentes");
+    const totaux = zone("totauxVentes");
+
+    // Vide les anciens résultats
+    historique.replaceChildren();
+    totaux.replaceChildren();
+
+    // Prépare les statistiques
+    const groupes = new Map();
+
+    // Parcourt les transactions
+    for (const v of ventes) {
+
+        // Affiche la nouvelle carte
+        historique.append(carteVente(v));
+
+        // Ignore les ventes annulées dans les statistiques
+        if (v.annulee) continue;
+
+        // Regroupe les transactions par journée et lieu
+        const titre = v.date + " · " + v.lieu;
+
+        const cle = titre.toLowerCase();
+
+        // Initialise les statistiques
+        const g = groupes.get(cle) || {
+
+            titre: titre,
+            total: 0,
+            profit: 0,
+            Comptant: 0,
+            Virement: 0,
+            Carte: 0
+        };
+
+        // Additionne les méthodes de paiement
+        g[v.paiement] += v.total;
+
+        // Additionne les revenus et profits
+        g.total += v.total;
+        g.profit += v.profit;
+
+        groupes.set(cle, g);
+    }
+
+    // Message lorsqu'il n'y a aucune vente
+    if (!groupes.size) {
+
+        totaux.textContent = "Aucune vente active.";
+    }
+
+    // Affiche les statistiques
+    for (const g of groupes.values()) {
+
+        const p = document.createElement("p");
+
+        p.textContent =
+
+            g.titre +
+
+            "\nVentes " + argentVente(g.total) +
+
+            " · Profit après travail " +
+            argentVente(g.profit) +
+
+            "\nComptant " + argentVente(g.Comptant) +
+
+            " · Virement " + argentVente(g.Virement) +
+
+            " · Carte " + argentVente(g.Carte);
+
+        totaux.append(p);
+    }
+}
+// Recharge les ventes au démarrage du site
+afficherVentes();

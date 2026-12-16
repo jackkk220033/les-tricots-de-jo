@@ -1,0 +1,1053 @@
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f8f5f2;
+    display: flex;
+    color: #403638;
+}
+
+nav {
+    width: 230px;
+    min-height: 100vh;
+    background-color: #e8d5d5;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+nav button {
+    background: transparent;
+    border: none;
+    padding: 14px;
+    text-align: left;
+    font-size: 16px;
+    color: #403638;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+nav button:hover {
+    background-color: #ffffff;
+}
+
+main {
+    flex: 1;
+    padding: 30px;
+}
+
+
+/* ========================================
+   BOUTONS D'AJOUT
+======================================== */
+
+.btn-ajouter {
+    background-color: #945568;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+/* Lorsque la souris survole le bouton */
+.btn-ajouter:hover {
+    background-color: #784254;
+}
+
+/* ========================================
+   FENÊTRES POPUP
+======================================== */
+
+dialog {
+    border: none;
+    border-radius: 18px;
+    padding: 30px;
+    width: 420px;
+    max-width: 90%;
+    box-sizing: border-box;
+    color: #403638;
+    box-shadow: 0 10px 40px #00000030;
+}
+
+/* Arriere-plan sombre et flouté */
+dialog::backdrop {
+    background-color: #00000050;
+    backdrop-filter: blur(4px);
+}
+
+/* Titre du popup */
+dialog h2 {
+    margin-top: 0;
+    margin-bottom: 25px;
+}
+
+/* ========================================
+   CHAMPS DE FORMULAIRE
+======================================== */
+
+/* Titre des champs */
+dialog label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+/* Cases de Texte */
+dialog input,
+dialog textarea {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 20px;
+    border: 1px solid #d9cece;
+    border-radius: 8px;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 15px;
+}
+
+/* Empeche d'etirer les notes en largeur */
+dialog textarea {
+    resize: vertical;
+}
+
+/* Couleur du champ selectionné */
+dialog input:focus,
+dialog textarea:focus {
+    outline: 2px solid #945568;
+}
+
+/* ========================================
+   BOUTONS DES POPUPS
+======================================== */
+
+dialog button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 15px;
+    transition: 0.2s;
+}
+
+/* Button Annuler */
+dialog>button:first-of-type {
+    background-color: #eeeeee;
+}
+
+/* Bouton Enregistrer */
+dialog>button:last-of-type {
+    background-color: #945568;
+    color: white;
+}
+
+/* Effet au passage de la souris */
+dialog button:hover {
+    filter: brightness(0.9);
+}
+
+
+/* ========================================
+   CARTES DES PATRONS
+======================================== */
+
+/* Organisation des cartes */
+#listePatrons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+/* Apparence des cartes */
+.carte-patron {
+    background-color: white;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 3px 12px #00000010;
+    overflow-wrap: anywhere;
+}
+
+/* Titre du patron */
+.carte-patron h3 {
+    margin-top: 0;
+    color: #945568;
+}
+
+/* Conserve les retours à la ligne des notes */
+.carte-patron p {
+    white-space: pre-wrap;
+}
+
+/* ========================================
+   BOUTONS MODIFIER ET SUPPRIMER
+======================================== */
+
+/* Apparence commune des deux boutons */
+.btn-modifier,
+.btn-supprimer {
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 14px;
+    margin-right: 8px;
+    transition: 0.2s;
+}
+
+/* Bouton Modifier */
+.btn-modifier {
+    background-color: #f0e1e5;
+    color: #784254;
+}
+
+/* Survol du bouton Modifier */
+.btn-modifier:hover {
+    background-color: #945568;
+    color: white;
+}
+
+/* Bouton Supprimer */
+.btn-supprimer {
+    background-color: #ffe5e5;
+    color: #b83232;
+}
+
+/* Survol du bouton Supprimer */
+.btn-supprimer:hover {
+    background-color: #d93636;
+    color: white;
+}
+
+/* ========================================
+   DÉFILEMENT DES POPUPS
+======================================== */
+dialog {
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+/* ========================================
+   CAMÉRA ET PHOTOS
+======================================== */
+
+/* Organisation des boutons */
+.actions-photo {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+/* Apparence des boutons photo */
+#modulePhoto .actions-photo button,
+#modulePhoto #controleCamera button {
+    background-color: #f0e1e5;
+    color: #784254;
+    font-size: 13px;
+    padding: 10px;
+}
+
+/* Affichage de la caméra et de la photo */
+#camera,
+#apercuPhoto {
+    width: 100%;
+    max-height: 250px;
+    object-fit: contain;
+    border-radius: 12px;
+    margin-bottom: 15px;
+}
+
+/* Espacement des boutons de capture */
+#controleCamera {
+    margin-bottom: 15px;
+}
+
+/* ========================================
+   FORMULAIRE INVENTAIRE
+======================================== */
+
+/* Agrandit la fenêtre de création */
+#popupCreation {
+    width: 650px;
+}
+
+/* Apparence des menus déroulants */
+dialog select {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 20px;
+    border: 1px solid #d9cece;
+    border-radius: 8px;
+    background-color: white;
+    font-size: 15px;
+    box-sizing: border-box;
+}
+
+/* Séparation des sections */
+#popupCreation h3 {
+    color: #945568;
+    border-bottom: 1px solid #e8d5d5;
+    padding-bottom: 10px;
+    margin-top: 25px;
+}
+
+/* ========================================
+   CHRONOMÈTRE
+======================================== */
+
+/* Conteneur du chronomètre */
+.chronometre {
+    background-color: #f8f5f2;
+    padding: 20px;
+    border-radius: 15px;
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+/* Affichage du temps */
+#tempsCumule {
+    font-size: 38px;
+    color: #945568;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 15px;
+}
+
+/* Bouton Démarrer */
+#btnDemarrer {
+    background-color: #39865b;
+    color: white;
+}
+
+/* Bouton Pause */
+#btnPause {
+    background-color: #a55e12;
+    color: white;
+}
+
+/* Boutons temporairement désactivés */
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   APPARENCE DES PLACEHOLDERS
+======================================== */
+
+input::placeholder,
+textarea::placeholder {
+    color: #796b70;
+    font-style: italic;
+    opacity: 1;
+}
+
+/* ========================================
+   SUPPRIMER LES FLÈCHES DES NOMBRES
+======================================== */
+
+/* Chrome, Edge et Safari */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* Firefox et autres navigateurs compatibles */
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+/* ========================================
+   LAINES UTILISÉES DANS L'INVENTAIRE
+======================================== */
+
+/* Organisation des lignes */
+.ligne-laine {
+    display: grid;
+    grid-template-columns: 1fr 110px 85px 35px;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+/* Ajustement des champs */
+.ligne-laine select,
+.ligne-laine input {
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+/* Coût individuel */
+.cout-laine {
+    font-weight: bold;
+    color: #945568;
+    text-align: center;
+}
+
+/* Bouton pour retirer une laine */
+#popupCreation .retirer-laine {
+    background-color: #ffe5e5;
+    color: #b83232;
+    font-size: 22px;
+    padding: 5px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* Survol du bouton X */
+#popupCreation .retirer-laine:hover {
+    background-color: #d93636;
+    color: white;
+}
+
+/* Bouton Ajouter une laine */
+#ajouterLigne {
+    background-color: #f0e1e5;
+    color: #784254;
+    margin-top: 5px;
+}
+
+/* Survol du bouton Ajouter */
+#ajouterLigne:hover {
+    background-color: #945568;
+    color: white;
+}
+
+/* Résumé du coût des matériaux */
+#totalLaine {
+    background-color: #f8f5f2;
+    padding: 15px;
+    border-radius: 10px;
+    margin-top: 15px;
+    font-weight: bold;
+    text-align: right;
+}
+
+/* Adaptation pour les téléphones */
+@media (max-width: 600px) {
+
+    .ligne-laine {
+        grid-template-columns: 1fr 85px 35px;
+    }
+
+    .ligne-laine select {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ========================================
+   CARTES DES CRÉATIONS
+======================================== */
+
+#listeCreations {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+/* Historique du chronomètre */
+.seance {
+    background-color: #f8f5f2;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+/* ========================================
+   BOUTON TERMINER LA CRÉATION
+======================================== */
+
+#btnTerminer {
+    background-color: #945568;
+    color: white;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+/* Survol du bouton Terminer */
+#btnTerminer:hover {
+    background-color: #784254;
+}
+
+/* ========================================
+   CALCULATEUR DE PRIX
+======================================== */
+
+/* Conteneur des résultats */
+#bilanCreation {
+    background-color: #f8f5f2;
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+/* Chaque ligne du calculateur */
+.ligne-prix {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 9px 0;
+    font-size: 14px;
+    border-bottom: 1px solid #e8d5d5;
+}
+
+/* Mise en évidence du prix suggéré */
+.prix-suggere {
+    background-color: #ead5dc;
+    color: #784254;
+    font-weight: bold;
+    font-size: 17px;
+    padding: 15px;
+    border-radius: 10px;
+    margin: 10px 0;
+}
+
+/* Profit positif */
+.profit-positif {
+    color: #1f7044;
+    font-weight: bold;
+    font-size: 16px;
+}
+
+/* Profit négatif */
+.profit-negatif {
+    color: #c83232;
+    font-weight: bold;
+    font-size: 16px;
+}
+
+/* Bouton du prix suggéré */
+#btnPrixSuggere {
+    background-color: #945568;
+    color: white;
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+/* Survol du bouton */
+#btnPrixSuggere:hover {
+    background-color: #784254;
+}
+
+/* Navigation et cartes sur petit écran */
+[hidden] {
+    display: none !important;
+}
+
+main {
+    min-width: 0;
+}
+
+nav button[aria-current="page"] {
+    background: white;
+}
+
+#listeLaines {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 20px;
+    margin-top: 25px;
+}
+
+.carte-laine {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 3px 12px #00000010;
+    overflow-wrap: anywhere;
+}
+
+.carte-laine h3 {
+    color: #945568;
+    margin: 0 0 10px;
+}
+
+.carte-laine p {
+    white-space: pre-wrap;
+    margin: 8px 0;
+}
+
+.carte-laine img {
+    width: 100%;
+    height: 160px;
+    object-fit: contain;
+    border-radius: 10px;
+    margin-bottom: 12px;
+}
+
+.carte-laine button {
+    margin-top: 12px;
+}
+
+.actions-photo {
+    flex-wrap: wrap;
+}
+
+#popupLaine {
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+@media (max-width: 650px) {
+    body {
+        flex-direction: column;
+    }
+
+    nav {
+        width: 100%;
+        min-height: 0;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 12px;
+    }
+
+    nav h2 {
+        width: 100%;
+        margin: 4px 0;
+    }
+
+    nav button {
+        padding: 8px;
+    }
+
+    main,
+    dialog {
+        padding: 16px;
+    }
+
+    #listePatrons {
+        grid-template-columns: 1fr;
+    }
+
+    dialog button {
+        margin-bottom: 6px;
+    }
+}
+
+/* ========================================
+   FICHIERS DU PATRON ET LECTEUR
+======================================== */
+#popupPatron {
+    width: 505px;
+}
+
+.aide {
+    color: #68575d;
+    font-size: 14px;
+    line-height: 1.45;
+    margin: 0 0 18px;
+}
+
+#fichiersPatron,
+#margeCreation {
+    margin-bottom: 8px;
+}
+
+#fichiersPatron::file-selector-button {
+    background: #f0e1e5;
+    color: #703d4d;
+    border: 0;
+    border-radius: 6px;
+    padding: 9px;
+    margin-right: 10px;
+    cursor: pointer;
+}
+
+.piece-jointe,
+.actions-document {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.lien-document {
+    flex: 1 1 130px;
+    background: #f8f5f2;
+    border: 1px solid #eadade;
+    color: #784254;
+    font: inherit;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: left;
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 11px;
+    overflow-wrap: anywhere;
+}
+
+.lien-document::before {
+    content: "↗ ";
+}
+
+.lien-document:hover {
+    text-decoration: underline;
+}
+
+#lecteurPatron {
+    width: 960px;
+    max-width: 95vw;
+    max-height: 94vh;
+}
+
+#nomDocument {
+    font-size: 19px;
+    overflow-wrap: anywhere;
+}
+
+#contenuDocument {
+    max-height: 65vh;
+    overflow: auto;
+    margin-bottom: 16px;
+}
+
+#contenuDocument img,
+#contenuDocument iframe {
+    display: block;
+    width: 100%;
+    border: 0;
+}
+
+#contenuDocument iframe {
+    height: 64vh;
+}
+
+.actions-document {
+    margin: 0;
+    gap: 16px;
+}
+
+.actions-document a {
+    color: #784254;
+    text-underline-offset: 3px;
+}
+
+.actions-document button {
+    margin-left: auto;
+    background-color: #945568;
+    color: white;
+}
+
+/* ========================================
+   PHOTOS ET SÉANCES D'UNE CRÉATION
+======================================== */
+.carte-creation img {
+    display: block;
+    width: 100%;
+    height: 180px;
+    object-fit: contain;
+    border-radius: 10px;
+    margin-bottom: 15px;
+}
+
+#retirerPhoto {
+    background-color: #ffe5e5;
+    color: #a52a2a;
+    margin-bottom: 18px;
+}
+
+#ajouterSeance {
+    background-color: #f0e1e5;
+    color: #784254;
+    margin-bottom: 12px;
+}
+
+.seance {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    line-height: 1.5;
+}
+
+.seance strong,
+#dureeSeance {
+    font-variant-numeric: tabular-nums;
+    color: #784254;
+}
+
+.seance>div {
+    flex-basis: 100%;
+}
+
+#dureeSeance.avertissement {
+    color: #a52a2a;
+}
+
+#popupCreation>button[onclick="fermerCreation()"] {
+    background-color: #eee;
+    color: #403638;
+}
+
+#popupCreation select:focus,
+button:focus-visible,
+a:focus-visible {
+    outline: 2px solid #945568;
+    outline-offset: 2px;
+}
+
+.prix-choisi {
+    border-top: 2px solid #d9c6cc;
+    margin-top: 12px;
+    padding-top: 16px;
+    font-weight: bold;
+}
+
+.ligne-prix strong {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Les fenêtres et les boutons restent utilisables sur téléphone. */
+@media (max-width: 650px) {
+    dialog {
+        max-width: 95vw;
+    }
+
+    dialog input,
+    dialog select,
+    dialog textarea {
+        font-size: 16px;
+    }
+
+    .chronometre,
+    #bilanCreation {
+        padding: 12px;
+    }
+
+    .chronometre button {
+        padding: 10px;
+    }
+
+    .ligne-prix {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .ligne-prix strong {
+        margin-left: auto;
+    }
+
+    .prix-suggere {
+        padding: 10px;
+    }
+
+    .seance button {
+        margin-bottom: 0;
+    }
+}
+
+/* ========================================
+   PAGE VENTES
+======================================== */
+
+/* Largeur de la fenêtre de vente */
+#popupVente {
+    width: 560px;
+}
+
+/* Organisation des articles du panier */
+#panierVente label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    overflow-wrap: anywhere;
+    padding: 10px 0;
+    border-bottom: 1px solid #ead5dc;
+}
+
+/* Champ de quantité */
+#panierVente input {
+    width: 90px;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+/* Résumé des ventes */
+#totalVente,
+#totauxVentes p {
+    background-color: #ead5dc;
+    color: #653648;
+    padding: 15px;
+    border-radius: 10px;
+    font-weight: bold;
+}
+
+/* Affichage du texte des transactions */
+#ventes p {
+    white-space: pre-line;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* Espacement des transactions */
+#historiqueVentes article {
+    margin-bottom: 14px;
+}
+
+/* Espacement des boutons */
+#historiqueVentes button {
+    margin-top: 6px;
+}
+
+/* ========================================
+   IMPRESSION DES FACTURES
+======================================== */
+
+@media print {
+
+    /* Fond blanc lors de l'impression */
+    body {
+        display: block;
+        background-color: white;
+    }
+
+    /* Cache le menu et le reste des ventes */
+    nav,
+    #ventes> :not(#factureVente) {
+        display: none !important;
+    }
+
+    /* Affiche seulement la facture */
+    #factureVente {
+        display: block !important;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: 16px/1.7 Arial, sans-serif;
+    }
+}
+
+/* ========================================
+   NOUVEL HISTORIQUE DES VENTES
+======================================== */
+
+/* Organisation des cartes */
+#historiqueVentes {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+    gap: 16px;
+}
+
+/* Apparence des transactions */
+#historiqueVentes .ticketJo {
+    padding: 22px;
+    border: 1px solid #eee1e4;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    transition: 0.2s;
+}
+
+/* Effet au survol */
+#historiqueVentes .ticketJo:hover {
+    box-shadow: 0 5px 18px #00000015;
+}
+
+/* Numéro de facture */
+.refJo {
+    font-weight: bold;
+    color: #804459;
+    font-size: 16px;
+}
+
+/* Montant de la transaction */
+.montantJo {
+    margin-left: auto;
+    font-size: 23px;
+    font-weight: bold;
+    color: #403638;
+}
+
+/* Informations supplémentaires */
+.metaJo,
+.articlesJo {
+    width: 100%;
+}
+
+/* Date, lieu et client */
+.metaJo {
+    font-size: 14px;
+    color: #74636b;
+}
+
+/* Liste des articles */
+.articlesJo {
+    border-top: 1px solid #eee1e4;
+    padding-top: 14px;
+    padding-bottom: 10px;
+    line-height: 1.6;
+}
+
+/* Badge de paiement */
+.payeJo,
+.annuleJo {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    background-color: #e4f4ea;
+    color: #266345;
+}
+
+/* Badge d'annulation */
+.annuleJo {
+    background-color: #ffe6e6;
+    color: #a22f38;
+}
+
+/* Bouton pour consulter la facture */
+#historiqueVentes .btn-modifier {
+    background-color: #945568;
+    color: white;
+}
+
+/* Survol du bouton */
+#historiqueVentes .btn-modifier:hover {
+    background-color: #784254;
+}
+
+/* Espacement des boutons */
+#historiqueVentes button {
+    margin: 0;
+    padding: 10px 13px;
+}
+
+/* Résumé des marchés */
+#totauxVentes p {
+    background-color: white;
+    border-left: 5px solid #945568;
+    box-shadow: 0 3px 12px #00000008;
+    padding: 22px;
+    line-height: 1.9;
+}
+
+/* Titres de la section Ventes */
+#ventes > h2 {
+    color: #784254;
+    margin-top: 35px;
+    font-size: 21px;
+}
+
+/* Titres du formulaire de vente */
+#popupVente h3 {
+    color: #945568;
+    border-bottom: 1px solid #e8d5d5;
+    padding-bottom: 10px;
+    margin-top: 25px;
+}

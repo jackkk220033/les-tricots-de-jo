@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion Tricot</title>
+
+    <!-- Les couleurs et la disposition sont dans style.css. -->
+    <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+    <!-- NAVIGATION : chaque bouton correspond à l'identifiant d'une section. -->
+    <nav aria-label="Menu principal">
+        <h2>Gestion Tricot</h2>
+        <button onclick="afficherPage('dashboard')" aria-current="page">Tableau de bord</button>
+        <button onclick="afficherPage('patrons')">Patrons</button>
+        <button onclick="afficherPage('laine')">Laine</button>
+        <button onclick="afficherPage('inventaire')">Inventaire</button>
+        <button onclick="afficherPage('ventes')">Ventes</button>
+    </nav>
+
+    <main>
+        <!-- Seul le tableau de bord est visible au démarrage. -->
+        <section id="dashboard">
+            <h1>Tableau de bord</h1>
+        </section>
+
+        <!-- ================================= -->
+        <!-- PAGE DES PATRONS                  -->
+        <!-- ================================= -->
+        <section id="patrons" hidden>
+            <h1>Patrons</h1>
+            <button class="btn-ajouter" onclick="ouvrirPatron()">+ Ajouter un patron</button>
+
+            <!-- Le JavaScript insère les cartes ici. -->
+            <div id="listePatrons"></div>
+
+            <!-- La même fenêtre sert à ajouter et à modifier un patron. -->
+            <dialog id="popupPatron" aria-labelledby="titrePopupPatron">
+                <h2 id="titrePopupPatron">Ajouter un patron</h2>
+                <label for="titrePatron">Titre du patron</label>
+                <input type="text" id="titrePatron" required autofocus>
+
+                <label for="notesPatron">Notes</label>
+                <textarea id="notesPatron" rows="5"></textarea>
+
+                <!-- On peut sélectionner plusieurs pages du même patron. -->
+                <label for="fichiersPatron">Fichiers du patron</label>
+                <input type="file" id="fichiersPatron" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx">
+                <p class="aide">PDF, JPG, PNG, WebP ou Word. Les fichiers restent dans ce navigateur.</p>
+                <div id="piecesPatron"></div>
+
+                <button type="button" onclick="fermerPatron()">Annuler</button>
+                <button type="button" id="btnSauverPatron" onclick="enregistrerPatron()">Enregistrer</button>
+            </dialog>
+        </section>
+
+        <!-- ================================= -->
+        <!-- PAGE LAINE                        -->
+        <!-- ================================= -->
+        <section id="laine" hidden>
+            <h1>Laine</h1>
+            <button class="btn-ajouter" onclick="ouvrirLaine()">+ Ajouter de la laine</button>
+            <div id="listeLaines"></div>
+
+            <dialog id="popupLaine" aria-labelledby="titrePopupLaine">
+                <h2 id="titrePopupLaine">Ajouter une laine</h2>
+
+                <!-- Le module photo est partagé avec la page Inventaire. -->
+                <div id="photoLaineZone">
+                    <div id="modulePhoto">
+                        <!-- Photo prise sur place ou choisie dans les fichiers. -->
+                        <div class="actions-photo">
+                            <button type="button" id="btnCamera" onclick="ouvrirCamera()">📷 Prendre une photo</button>
+                            <button type="button" onclick="document.getElementById('photoLaine').click()">📁 Choisir une
+                                photo</button>
+                        </div>
+                        <input type="file" id="photoLaine" accept="image/*" onchange="chargerPhoto(event)" hidden>
+
+                        <!-- La vidéo est visible seulement quand la caméra est active. -->
+                        <video id="camera" autoplay playsinline muted hidden></video>
+                        <div id="controleCamera" hidden>
+                            <button type="button" onclick="capturerPhoto()">Capturer</button>
+                            <button type="button" onclick="fermerCamera()">Fermer</button>
+                        </div>
+                        <img id="apercuPhoto" alt="Aperçu de la photo" hidden>
+                        <button type="button" id="retirerPhoto" onclick="effacerPhoto()" hidden>Retirer la
+                            photo</button>
+                    </div>
+                </div>
+
+                <!-- Identification de la laine. Couleur et Description sont distinctes. -->
+                <label for="marqueLaine">Marque</label>
+                <input type="text" id="marqueLaine" required>
+
+                <label for="nomLaine">Nom</label>
+                <input type="text" id="nomLaine" required>
+
+                <label for="couleurLaine">Couleur</label>
+                <input type="text" id="couleurLaine" required>
+
+                <label for="descriptionLaine">Description (facultatif)</label>
+                <textarea id="descriptionLaine" rows="3"></textarea>
+
+                <!-- Caractéristiques et prix de la balle complète. -->
+                <label for="categorieLaine">Catégorie de grosseur (0 à 7)</label>
+                <input type="number" id="categorieLaine" min="0" max="7" step="1" placeholder="Ex. 6" required>
+
+                <label for="poidsLaine">Poids total (g)</label>
+                <input type="number" id="poidsLaine" min="1" step="any" placeholder="Ex. 300" required>
+
+                <label for="prixLaine">Prix d'achat ($)</label>
+                <input type="number" id="prixLaine" min="0" step="0.01" placeholder="Ex. 12.99" required>
+
+                <label for="magasinLaine">Magasin ou fournisseur (facultatif)</label>
+                <input type="text" id="magasinLaine">
+
+                <!-- Actions du formulaire. -->
+                <button type="button" onclick="fermerLaine()">Annuler</button>
+                <button type="button" id="btnSauverLaine" onclick="enregistrerLaine()">Enregistrer</button>
+            </dialog>
+        </section>
+
+        <!-- ================================= -->
+        <!-- PAGE INVENTAIRE                   -->
+        <!-- ================================= -->
+
+        <section id="inventaire" hidden>
+
+            <h1>Inventaire</h1>
+
+            <!-- Bouton pour ajouter une création -->
+            <button class="btn-ajouter" onclick="ouvrirCreation()">
+                + Ajouter une création
+            </button>
+
+            <!-- Liste des créations enregistrées -->
+            <div id="listeCreations"></div>
+
+            <!-- Fenêtre d'ajout et de modification -->
+            <dialog id="popupCreation" aria-labelledby="titrePopupCreation">
+
+                <h2 id="titrePopupCreation">Ajouter une création</h2>
+
+                <!-- Nom de la création -->
+                <label for="nomCreation">Nom de la création</label>
+                <input type="text" id="nomCreation" required autofocus>
+
+                <!-- Sélection du patron -->
+                <label for="patronCreation">Patron</label>
+                <select id="patronCreation">
+                    <option value="">Sans patron</option>
+                </select>
+
+                <!-- Accès au patron pendant le travail, sans quitter le chrono. -->
+                <div id="documentsCreation"></div>
+
+                <h3>Photo de la création</h3>
+                <div id="photoCreationZone"></div>
+
+                <h3>Laines utilisées</h3>
+                <div id="lignesLaine"></div>
+
+                <!-- Bouton pour ajouter une laine -->
+                <button type="button" id="ajouterLigne" onclick="ajouterLigneLaine()">
+                    + Ajouter une laine
+                </button>
+
+                <!-- Résumé du coût des laines -->
+                <div id="totalLaine"></div>
+
+                <!-- Type d'outil utilisé -->
+                <h3>Matériel utilisé</h3>
+
+                <label for="outilCreation">Outil</label>
+
+                <select id="outilCreation">
+                    <option value="">Sélectionner</option>
+                    <option>Aiguilles</option>
+                    <option>Crochet</option>
+                    <option>Tricotin</option>
+                </select>
+
+                <!-- Grosseur de l'outil -->
+                <label for="tailleCreation">Grosseur</label>
+                <input type="text" id="tailleCreation">
+
+                <!-- Section chronomètre -->
+                <h3>Temps de fabrication</h3>
+
+                <div class="chronometre">
+
+                    <!-- Temps total accumulé -->
+                    <h2 id="tempsCumule">00:00:00</h2>
+
+                    <!-- Bouton pour démarrer ou reprendre -->
+                    <button type="button" id="btnDemarrer" onclick="demarrerChrono()">
+                        ▶ Démarrer
+                    </button>
+
+                    <!-- Bouton pour mettre en pause -->
+                    <button type="button" id="btnPause" onclick="pauseChrono()" disabled>
+                        ⏸ Pause
+                    </button>
+
+                    <!-- Terminer la fabrication -->
+                    <button type="button" id="btnTerminer" onclick="terminerCreation()">
+                        ✓ Terminer
+                    </button>
+                </div>
+
+                <!-- Historique des séances -->
+                <div id="journal"></div>
+
+                <!-- Ajout manuel du temps -->
+                <button type="button" id="ajouterSeance" onclick="ouvrirSeance()">
+                    + Ajouter une séance
+                </button>
+
+                <p class="aide" id="infoChrono"></p>
+
+                <!-- Informations financières -->
+                <h3>Coûts et prix</h3>
+
+                <!-- Mode de calcul des coûts -->
+                <label for="modeCalcul">Mode de calcul</label>
+
+                <select id="modeCalcul">
+                    <option value="unite">Par unité</option>
+                    <option value="lot">Par lot</option>
+                </select>
+
+                <!-- Nombre de créations fabriquées ensemble -->
+                <div id="zoneLot" hidden>
+
+                    <p class="aide">Entrez la laine, les autres coûts et le temps pour le lot entier. Le prix sera
+                        calculé pour une pièce.</p>
+                    <label for="piecesLot">
+                        Nombre de pièces fabriquées
+                    </label>
+
+                    <input type="number" id="piecesLot" min="1" step="1" placeholder="Ex. 3">
+
+                </div>
+
+                <!-- Autres matériaux utilisés -->
+                <label for="autresCouts">Autres coûts ($)</label>
+
+                <input type="number" id="autresCouts" min="0" step="0.01" placeholder="Ex. 2.50">
+
+                <!-- Commission de la boutique -->
+                <label for="commissionCreation">Commission (%)</label>
+
+                <input type="number" id="commissionCreation" min="0" max="99.99" step="0.01" placeholder="Ex. 10">
+
+                <!-- La marge et la commission sont deux parts du prix de vente. -->
+                <label for="margeCreation">Marge de profit souhaitée (%)</label>
+                <input type="number" id="margeCreation" min="0" max="99.99" step="0.01" placeholder="Ex. 25">
+                <p class="aide">Cette marge s’ajoute à la rémunération du travail. Laissez vide pour facturer uniquement
+                    les coûts et le temps, commission comprise.</p>
+
+                <!-- Taux horaire -->
+                <label for="tauxCreation">Tarif facturé au client ($/h)</label>
+                <input type="number" id="tauxCreation" min="0" step="0.01">
+
+                <!-- Prix de vente -->
+                <label for="prixCreation">Prix de vente par unité ($)</label>
+                <input type="number" id="prixCreation" min="0" step="0.01">
+
+                <!-- Quantité disponible -->
+                <label for="quantiteCreation">Quantité en stock</label>
+                <input type="number" id="quantiteCreation" min="0" step="1">
+                <!-- Résumé des calculs automatiques -->
+                <div id="bilanCreation"></div>
+
+                <!-- Applique le prix suggéré automatiquement -->
+                <button type="button" id="btnPrixSuggere" onclick="appliquerPrixSuggere()">
+                    Utiliser le prix suggéré
+                </button>
+
+                <!-- Boutons de la fenêtre -->
+                <button type="button" onclick="fermerCreation()">
+                    Fermer
+                </button>
+
+                <!-- Enregistre la création -->
+                <button type="button" id="btnSauverCreation" onclick="enregistrerCreation()">
+                    Enregistrer
+                </button>
+
+            </dialog>
+
+            <!-- Séance manuelle, avec les dates locales de début et de fin. -->
+            <dialog id="popupSeance" aria-labelledby="titreSeance">
+                <h2 id="titreSeance">Ajouter une séance</h2>
+                <label for="debutSeance">Début</label>
+                <input id="debutSeance" type="datetime-local" step="1" required>
+                <label for="finSeance">Fin</label>
+                <input id="finSeance" type="datetime-local" step="1" required>
+                <p id="dureeSeance" aria-live="polite"></p>
+                <button type="button" onclick="fermerSeance()">Annuler</button>
+                <button type="button" onclick="enregistrerSeance()">Enregistrer</button>
+            </dialog>
+        </section>
+
+        <!-- ================================= -->
+        <!-- PAGE VENTES                       -->
+        <!-- ================================= -->
+
+        <section id="ventes" hidden>
+
+            <h1>Ventes</h1>
+
+            <!-- Bouton pour effectuer une vente -->
+            <button class="btn-ajouter" onclick="ouvrirVente()">
+                + Nouvelle vente
+            </button>
+
+            <!-- Résumé des ventes -->
+            <h2>Totaux par journée et par lieu</h2>
+
+            <div id="totauxVentes"></div>
+
+            <!-- Historique des transactions -->
+            <h2>Historique</h2>
+
+            <div id="historiqueVentes"></div>
+
+            <!-- Fenêtre pour effectuer une vente -->
+            <dialog id="popupVente" aria-labelledby="titreVente">
+
+                <h2 id="titreVente">Nouvelle vente</h2>
+
+                <!-- Type de vente -->
+                <label for="typeVente">Lieu de vente</label>
+
+                <select id="typeVente" onchange="totalPanier()">
+                    <option>Marché</option>
+                    <option>Boutique</option>
+                </select>
+
+                <!-- Nom du marché ou de la boutique -->
+                <label for="lieuVente">
+                    Nom du marché ou de la boutique
+                </label>
+
+                <input type="text" id="lieuVente" placeholder="Ex. Marché de Noël">
+
+                <!-- Méthode de paiement -->
+                <label for="paiementVente">Paiement reçu</label>
+
+                <select id="paiementVente">
+                    <option>Comptant</option>
+                    <option>Virement</option>
+                    <option>Carte</option>
+                </select>
+
+                <!-- ================================= -->
+                <!-- INFORMATIONS DU CLIENT            -->
+                <!-- ================================= -->
+
+                <h3>Informations du client</h3>
+
+                <!-- Nom du client -->
+                <label for="clientVente">
+                    Nom du client (facultatif)
+                </label>
+
+                <input type="text" id="clientVente" placeholder="Ex. Marie Tremblay" autocomplete="off">
+
+                <!-- Courriel du client -->
+                <label for="courrielVente">
+                    Courriel (facultatif)
+                </label>
+
+                <input type="email" id="courrielVente" placeholder="Ex. marie@exemple.ca" autocomplete="off">
+
+                <!-- ================================= -->
+                <!-- AJUSTEMENT DU PRIX                -->
+                <!-- ================================= -->
+
+                <h3>Ajustement du prix</h3>
+
+                <!-- Rabais accordé au client -->
+                <label for="rabaisVente">Rabais ($)</label>
+
+                <input type="number" id="rabaisVente" min="0" step="0.01" placeholder="Ex. 5.00"
+                    oninput="totalPanier()">
+
+                <!-- Frais de livraison -->
+                <label for="livraisonVente">Livraison ($)</label>
+
+                <input type="number" id="livraisonVente" min="0" step="0.01" placeholder="Ex. 10.00"
+                    oninput="totalPanier()">
+
+                <!-- Sélection des créations -->
+                <h3>Quantités vendues</h3>
+
+                <div id="panierVente"></div>
+
+                <!-- Calcul automatique du total -->
+                <p id="totalVente" aria-live="polite"></p>
+
+                <!-- Bouton pour fermer -->
+                <button type="button" onclick="fermerVente()">
+                    Fermer
+                </button>
+
+                <!-- Bouton pour enregistrer -->
+                <button type="button" id="validerVente" onclick="enregistrerVente()">
+
+                    Enregistrer la vente
+
+                </button>
+
+            </dialog>
+
+            <!-- Zone réservée à l'impression des factures -->
+            <pre id="factureVente" hidden></pre>
+
+        </section>
+
+    </main>
+
+    <!-- Ce lecteur fonctionne depuis Patrons et depuis une création. -->
+    <dialog id="lecteurPatron" aria-labelledby="nomDocument">
+        <h2 id="nomDocument"></h2>
+        <div id="contenuDocument"></div>
+        <div class="actions-document">
+            <a id="ouvrirDocument" target="_blank" rel="noopener">Ouvrir dans un autre onglet</a>
+            <a id="telechargerDocument">Télécharger</a>
+            <button type="button" onclick="fermerDocument()">Fermer</button>
+        </div>
+    </dialog>
+
+    <!-- On charge le JavaScript après les champs et les boutons. -->
+    <script src="script.js"></script>
+</body>
+
+</html>
