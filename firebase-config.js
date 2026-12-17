@@ -1,22 +1,20 @@
 // ========================================
-// CONFIGURATION DE FIREBASE
+// IMPORTATION DE FIREBASE
 // ========================================
 
-// Importe la bibliothèque principale de Firebase
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { initializeApp }
+    from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 
-// Importe les fonctions d'authentification Firebase
 import {
     getAuth,
-    GoogleAuthProvider,
-    signInWithPopup,
+    signInWithEmailAndPassword,
     signOut,
-    onAuthStateChanged
+    onAuthStateChanged,
+    sendPasswordResetEmail,
+    setPersistence,
+    browserLocalPersistence,
+    browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-
-// ========================================
-// IMPORTATION DE FIRESTORE
-// ========================================
 
 import {
     getFirestore,
@@ -29,170 +27,341 @@ import {
     onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-// Configuration du projet Les tricots de Jo
+
+// ========================================
+// CONFIGURATION DE FIREBASE
+// ========================================
+
+// CONSERVE TON BLOC DE CONFIGURATION ACTUEL ICI
 
 const firebaseConfig = {
-    apiKey: "AIzaSyCgftiGxUT3Dr6LaoGzKS9_W8twdgwvcOc",
-    authDomain: "les-tricot-de-jo.firebaseapp.com",
-    projectId: "les-tricot-de-jo",
-    storageBucket: "les-tricot-de-jo.firebasestorage.app",
-    messagingSenderId: "680431441485",
-    appId: "1:680431441485:web:a7c20d3de5734da4372e04",
-    measurementId: "G-PW2G9V16T1"
+    apiKey: "...",
+    authDomain: "...",
+    projectId: "...",
+    storageBucket: "...",
+    messagingSenderId: "...",
+    appId: "...",
+    measurementId: "..."
 };
 
-// Initialise Firebase avec notre configuration
+
+// ========================================
+// INITIALISATION
+// ========================================
+
 export const app = initializeApp(firebaseConfig);
-
-// ========================================
-// INITIALISATION DE FIRESTORE
-// ========================================
-
-// Initialise la base de données
+export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-// Confirme l'initialisation de Firestore
-console.log("✅ Firestore initialisé avec succès!");
-
-// Confirme le chargement de Firebase
-console.log("✅ Firebase initialisé avec succès!");
-
-// ========================================
-// AUTHENTIFICATION GOOGLE
-// ========================================
-
-// Initialise le service d'authentification
-const auth = getAuth(app);
-
-// Configure Google comme fournisseur de connexion
-const fournisseurGoogle = new GoogleAuthProvider();
-
-// Permet de choisir le compte Google
-fournisseurGoogle.setCustomParameters({
-    prompt: "select_account"
-});
-
-// Récupère les éléments du menu
-const btnConnexion = document.getElementById("btnConnexion");
-const btnDeconnexion = document.getElementById("btnDeconnexion");
-const infoUtilisateur = document.getElementById("infoUtilisateur");
-const nomUtilisateur = document.getElementById("nomUtilisateur");
+console.log("✅ Firebase initialisé!");
+console.log("✅ Firestore initialisé!");
 
 
 // ========================================
-// CONNEXION
+// VÉRIFICATION DES AUTORISATIONS
 // ========================================
 
-btnConnexion.addEventListener("click", async () => {
+export function suivreAcces(ouvrir, fermer) {
 
-    try {
+    onAuthStateChanged(auth, async utilisateur => {
 
-        // Ouvre la fenêtre de connexion Google
-        await signInWithPopup(auth, fournisseurGoogle);
-
-        console.log("✅ Connexion réussie!");
-
-    } catch (erreur) {
-
-        console.error("Erreur de connexion", erreur);
-
-        if (erreur.code !== "auth/popup-closed-by-user") {
-            alert("Erreur de connexion : " + erreur.message);
-        }
-    }
-});
-
-
-// ========================================
-// DÉCONNEXION
-// ========================================
-
-btnDeconnexion.addEventListener("click", async () => {
-
-    try {
-
-        // Déconnecte l'utilisateur
-        await signOut(auth);
-
-        console.log("✅ Déconnexion réussie!");
-
-    } catch (erreur) {
-
-        console.error("Erreur de déconnexion", erreur);
-    }
-});
-
-
-// ========================================
-// SURVEILLANCE DE LA CONNEXION
-// ========================================
-
-onAuthStateChanged(auth, (utilisateur) => {
-
-    // Si un utilisateur est connecté
-    if (utilisateur) {
-
-        // Affiche son nom
-        nomUtilisateur.textContent =
-            utilisateur.displayName || utilisateur.email;
-
-        // Affiche ses informations
-        infoUtilisateur.hidden = false;
-
-        // Change les boutons visibles
-        btnConnexion.hidden = true;
-        btnDeconnexion.hidden = false;
-
-    } else {
-
-        // Efface les informations de l'utilisateur
-        nomUtilisateur.textContent = "";
-        infoUtilisateur.hidden = true;
-
-        // Change les boutons visibles
-        btnConnexion.hidden = false;
-        btnDeconnexion.hidden = true;
-    }
-});
-
-
-
-// ========================================
-// TEST DE CONNEXION À FIRESTORE
-// ========================================
-
-onAuthStateChanged(auth, async (utilisateur) => {
-
-    // Attend que l'utilisateur soit connecté
-    if (!utilisateur) {
-        console.log("⏳ En attente de connexion Google...");
-        return;
-    }
-
-    try {
-
-        // Référence les paramètres du site
-        const reference = doc(db, "parametres", "tarifs");
-
-        // Vérifie les permissions directement sur le serveur
-        const resultat = await getDocFromServer(reference);
-
-        console.log("✅ Accès à Firestore autorisé!");
-
-        // Vérifie si des paramètres existent déjà
-        if (resultat.exists()) {
-
-            console.log("✅ Paramètres trouvés!");
-
-        } else {
-
-            console.log("📁 Aucun paramètre enregistré pour le moment.");
-
+        // Aucun utilisateur connecté
+        if (!utilisateur) {
+            fermer();
+            return;
         }
 
-    } catch (erreur) {
+        try {
 
-        console.error("❌ Erreur Firestore :", erreur.code, erreur.message);
+            // Vérifie les permissions Firestore
+            const reference = doc(db, "parametres", "tarifs");
 
+            await getDocFromServer(reference);
+
+        } catch (erreur) {
+
+            if (auth.currentUser === utilisateur) {
+                fermer(erreur);
+            }
+
+            return;
+        }
+
+        // Confirme que le compte est toujours connecté
+        if (auth.currentUser === utilisateur) {
+            ouvrir(utilisateur);
+        }
+    });
+}
+
+
+// ========================================
+// ÉLÉMENTS DE LA PAGE DE CONNEXION
+// ========================================
+
+const el = id => document.getElementById(id);
+
+const formulaire = el("formConnexion");
+
+if (formulaire) {
+
+    const email = el("emailConnexion");
+    const motDePasse = el("motDePasseConnexion");
+    const bouton = el("btnSeConnecter");
+    const message = el("messageConnexion");
+
+    let siteOuvert = false;
+
+
+    // ========================================
+    // AFFICHAGE DES MESSAGES
+    // ========================================
+
+    function afficherMessage(texte, classe = "erreur") {
+
+        message.textContent = texte;
+        message.className = classe;
     }
-});    
+
+
+    // ========================================
+    // AFFICHER OU MASQUER LE MOT DE PASSE
+    // ========================================
+
+    el("btnAfficherMotDePasse").onclick = function () {
+
+        const visible = motDePasse.type === "password";
+
+        motDePasse.type = visible ? "text" : "password";
+
+        this.setAttribute(
+            "aria-label",
+            visible
+                ? "Masquer le mot de passe"
+                : "Afficher le mot de passe"
+        );
+    };
+
+
+    // ========================================
+    // CONNEXION PAR COURRIEL
+    // ========================================
+
+    formulaire.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        if (bouton.disabled) return;
+
+        bouton.disabled = true;
+        bouton.textContent = "Connexion en cours...";
+
+        afficherMessage("");
+
+        try {
+
+            // Vérifie si la case est cochée
+            const souvenir = el("seSouvenir").checked;
+
+            // Définit la durée de la connexion
+            await setPersistence(
+                auth,
+                souvenir
+                    ? browserLocalPersistence
+                    : browserSessionPersistence
+            );
+
+            // Connecte l'utilisateur
+            await signInWithEmailAndPassword(
+                auth,
+                email.value.trim(),
+                motDePasse.value
+            );
+
+            motDePasse.value = "";
+            motDePasse.type = "password";
+
+            console.log("✅ Connexion réussie!");
+
+        } catch (erreur) {
+
+            console.error(erreur.code);
+
+            switch (erreur.code) {
+
+                case "auth/invalid-credential":
+                case "auth/wrong-password":
+                case "auth/user-not-found":
+
+                    afficherMessage(
+                        "Courriel ou mot de passe incorrect."
+                    );
+                    break;
+
+                case "auth/invalid-email":
+
+                    afficherMessage(
+                        "Adresse courriel invalide."
+                    );
+                    break;
+
+                case "auth/too-many-requests":
+
+                    afficherMessage(
+                        "Trop de tentatives. Réessaie plus tard."
+                    );
+                    break;
+
+                case "auth/network-request-failed":
+
+                    afficherMessage(
+                        "Impossible de joindre Firebase."
+                    );
+                    break;
+
+                default:
+
+                    afficherMessage(
+                        "Erreur de connexion : " + erreur.code
+                    );
+            }
+
+            bouton.disabled = false;
+            bouton.textContent = "Se connecter";
+        }
+    });
+
+
+    // ========================================
+    // MOT DE PASSE OUBLIÉ
+    // ========================================
+
+    el("btnMotDePasseOublie").onclick = async () => {
+
+        if (!email.reportValidity()) return;
+
+        try {
+
+            await sendPasswordResetEmail(
+                auth,
+                email.value.trim()
+            );
+
+            afficherMessage(
+                "Si le compte existe, un courriel de réinitialisation a été envoyé.",
+                "succes"
+            );
+
+        } catch (erreur) {
+
+            console.error(erreur.code);
+
+            afficherMessage(
+                "Impossible d'envoyer le courriel. Réessaie plus tard."
+            );
+        }
+    };
+
+
+    // ========================================
+    // DÉCONNEXION
+    // ========================================
+
+    el("btnDeconnexion").onclick = async () => {
+
+        try {
+
+            await signOut(auth);
+
+        } catch (erreur) {
+
+            console.error(erreur.code);
+
+            alert("Impossible de se déconnecter.");
+        }
+    };
+
+
+    // ========================================
+    // SURVEILLANCE DE LA CONNEXION
+    // ========================================
+
+    suivreAcces(
+
+        // Utilisateur connecté et autorisé
+        utilisateur => {
+
+            if (siteOuvert) {
+                location.reload();
+                return;
+            }
+
+            siteOuvert = true;
+
+            console.log("✅ Accès à Firestore autorisé!");
+
+            // Affiche le courriel dans le menu
+            el("nomUtilisateur").textContent =
+                utilisateur.email;
+
+            el("infoUtilisateur").hidden = false;
+
+            el("btnDeconnexion").hidden = false;
+
+            // Charge le site après autorisation
+            const script = document.createElement("script");
+
+            script.src = "./script.js";
+
+            script.onload = () => {
+
+                el("pageConnexion").hidden = true;
+
+                console.log("✅ Site chargé!");
+            };
+
+            script.onerror = () => {
+
+                afficherMessage(
+                    "Impossible de charger script.js."
+                );
+            };
+
+            document.body.append(script);
+        },
+
+        // Utilisateur déconnecté ou accès refusé
+        async erreur => {
+
+            if (siteOuvert) {
+
+                location.reload();
+                return;
+            }
+
+            if (erreur) {
+
+                console.error(erreur.code);
+
+                afficherMessage(
+                    erreur.code === "permission-denied"
+                        ? "Accès refusé. Vérifie les autorisations Firestore."
+                        : "Impossible de joindre Firestore."
+                );
+
+                await signOut(auth);
+            }
+
+            bouton.disabled = false;
+            bouton.textContent = "Se connecter";
+        }
+    );
+}
+
+// Vérifie à nouveau la session après un retour en arrière
+window.addEventListener("pageshow", event => {
+
+    if (event.persisted) {
+        location.reload();
+    }
+});

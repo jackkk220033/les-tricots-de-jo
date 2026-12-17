@@ -12,6 +12,101 @@
 </head>
 
 <body>
+
+    <!-- ======================================== -->
+    <!-- PAGE DE CONNEXION                        -->
+    <!-- ======================================== -->
+
+    <div id="pageConnexion">
+
+        <!-- Carte principale de connexion -->
+        <div class="carte-connexion">
+
+            <!-- Logo et nom du site -->
+            <div class="entete-connexion">
+
+                <div class="logo-connexion">🧶</div>
+
+                <h1>Les tricots de Jo</h1>
+
+                <p>Connectez-vous à votre espace de gestion</p>
+
+            </div>
+
+            <!-- Formulaire de connexion -->
+            <form id="formConnexion" method="post">
+
+                <!-- Adresse courriel -->
+                <label for="emailConnexion">
+                    Adresse courriel
+                </label>
+
+                <input type="email" id="emailConnexion" placeholder="votre@courriel.com" autocomplete="username"
+                    required>
+
+                <!-- Mot de passe -->
+                <label for="motDePasseConnexion">
+                    Mot de passe
+                </label>
+
+                <div class="zone-mot-de-passe">
+
+                    <input type="password" id="motDePasseConnexion" placeholder="Votre mot de passe"
+                        autocomplete="current-password" required>
+
+                    <!-- Afficher ou masquer le mot de passe -->
+                    <button type="button" id="btnAfficherMotDePasse" aria-label="Afficher le mot de passe">
+
+                        👁
+
+                    </button>
+
+                </div>
+
+                <!-- Options de connexion -->
+                <div class="options-connexion">
+
+                    <!-- Conserver la connexion -->
+                    <label class="souvenir-connexion">
+
+                        <input type="checkbox" id="seSouvenir">
+
+                        Se souvenir de moi
+
+                    </label>
+
+                    <!-- Réinitialisation du mot de passe -->
+                    <button type="button" id="btnMotDePasseOublie">
+
+                        Mot de passe oublié?
+
+                    </button>
+
+                </div>
+
+                <!-- Message d'erreur ou de confirmation -->
+                <p id="messageConnexion" role="status"></p>
+
+                <!-- Bouton de connexion -->
+                <button type="submit" id="btnSeConnecter" disabled>
+
+                    Se connecter
+
+                </button>
+
+            </form>
+
+            <!-- Pied de la carte -->
+            <p class="pied-connexion">
+
+                Espace privé • Les tricots de Jo
+
+            </p>
+
+        </div>
+
+    </div>
+
     <!-- NAVIGATION : chaque bouton correspond à l'identifiant d'une section. -->
     <nav aria-label="Menu principal">
         <h2>Gestion Tricot</h2>

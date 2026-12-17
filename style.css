@@ -2340,3 +2340,373 @@ dialog select {
         padding-top: 12px;
     }
 }
+
+
+/* ========================================
+   PAGE DE CONNEXION
+======================================== */
+
+/* Arrière-plan de la page de connexion */
+#pageConnexion {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    padding: 25px;
+    box-sizing: border-box;
+
+    background: linear-gradient(135deg,
+            #efd6de,
+            #f8edf1,
+            #ddb5c2);
+}
+
+/* Masque le menu et le site pendant la connexion */
+#pageConnexion:not([hidden])~nav,
+#pageConnexion:not([hidden])~main {
+    display: none;
+}
+
+/* Masque la page une fois connecté */
+#pageConnexion[hidden] {
+    display: none;
+}
+
+/* Carte principale */
+.carte-connexion {
+    background-color: white;
+
+    width: 100%;
+    max-width: 430px;
+
+    padding: 40px;
+    box-sizing: border-box;
+
+    border: 2px solid #885269;
+    border-radius: 24px;
+
+    box-shadow: 0 15px 45px #78425430;
+
+    animation: apparitionConnexion 0.4s ease;
+}
+
+/* Animation lors de l'ouverture */
+@keyframes apparitionConnexion {
+
+    from {
+        opacity: 0;
+        transform: translateY(15px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ========================================
+   EN-TÊTE DE CONNEXION
+======================================== */
+
+.entete-connexion {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+/* Logo de la balle de laine */
+.logo-connexion {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 85px;
+    height: 85px;
+
+    margin: 0 auto 18px;
+
+    background-color: #f8edf1;
+    border: 2px solid #ddb5c2;
+    border-radius: 50%;
+
+    font-size: 45px;
+}
+
+/* Nom du site */
+.entete-connexion h1 {
+    color: #784254;
+    font-size: 29px;
+    margin: 0 0 10px;
+}
+
+/* Description */
+.entete-connexion p {
+    color: #806b73;
+    font-size: 15px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+/* ========================================
+   FORMULAIRE DE CONNEXION
+======================================== */
+
+/* Titres des champs */
+#formConnexion>label {
+    display: block;
+
+    color: #403638;
+    font-size: 15px;
+    font-weight: bold;
+
+    margin-bottom: 8px;
+}
+
+/* Adresse courriel et mot de passe */
+#emailConnexion,
+#motDePasseConnexion {
+    width: 100%;
+
+    padding: 14px;
+    box-sizing: border-box;
+
+    background-color: #fffafd;
+
+    border: 1.5px solid #bd929f;
+    border-radius: 10px;
+
+    font-family: inherit;
+    font-size: 16px;
+
+    color: #403638;
+
+    transition: 0.2s;
+}
+
+/* Espacement après le courriel */
+#emailConnexion {
+    margin-bottom: 20px;
+}
+
+/* Effet lorsqu'un champ est sélectionné */
+#emailConnexion:focus,
+#motDePasseConnexion:focus {
+    outline: none;
+
+    background-color: white;
+    border-color: #885269;
+
+    box-shadow: 0 0 0 4px #efd6de;
+}
+
+/* ========================================
+   VISIBILITÉ DU MOT DE PASSE
+======================================== */
+
+.zone-mot-de-passe {
+    position: relative;
+    margin-bottom: 18px;
+}
+
+/* Réserve de la place pour l'œil */
+#motDePasseConnexion {
+    padding-right: 50px;
+}
+
+/* Bouton afficher et masquer */
+#btnAfficherMotDePasse {
+    position: absolute;
+
+    right: 10px;
+    top: 50%;
+
+    transform: translateY(-50%);
+
+    background: transparent;
+    border: none;
+
+    color: #885269;
+    font-size: 21px;
+
+    padding: 5px;
+    cursor: pointer;
+}
+
+/* Effet au survol */
+#btnAfficherMotDePasse:hover {
+    color: #512b38;
+}
+
+/* ========================================
+   OPTIONS DE CONNEXION
+======================================== */
+
+.options-connexion {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    flex-wrap: wrap;
+    gap: 12px;
+
+    margin-bottom: 22px;
+}
+
+/* Case Se souvenir de moi */
+.souvenir-connexion {
+    display: flex;
+    align-items: center;
+
+    gap: 6px;
+
+    font-size: 13px;
+    color: #68575d;
+
+    cursor: pointer;
+}
+
+/* Couleur de la case cochée */
+#seSouvenir {
+    width: 16px;
+    height: 16px;
+
+    margin: 0;
+
+    accent-color: #945568;
+    cursor: pointer;
+}
+
+/* Bouton mot de passe oublié */
+#btnMotDePasseOublie {
+    background: transparent;
+    border: none;
+
+    color: #885269;
+    font-size: 13px;
+    font-weight: bold;
+
+    padding: 0;
+    cursor: pointer;
+}
+
+/* Effet au survol */
+#btnMotDePasseOublie:hover {
+    text-decoration: underline;
+}
+
+/* ========================================
+   BOUTON SE CONNECTER
+======================================== */
+
+#btnSeConnecter {
+    width: 100%;
+
+    background-color: #945568;
+    color: white;
+
+    border: 2px solid #784254;
+    border-radius: 12px;
+
+    padding: 15px;
+
+    font-size: 16px;
+    font-weight: bold;
+
+    cursor: pointer;
+    transition: 0.2s;
+
+    box-shadow: 0 4px 10px #78425425;
+}
+
+/* Effet au survol */
+#btnSeConnecter:hover:not(:disabled) {
+    background-color: #784254;
+
+    transform: translateY(-2px);
+
+    box-shadow: 0 6px 15px #78425440;
+}
+
+/* Effet lorsqu'on clique */
+#btnSeConnecter:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+/* Bouton temporairement désactivé */
+#btnSeConnecter:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   MESSAGES DE CONNEXION
+======================================== */
+
+/* Cache le message lorsqu'il est vide */
+#messageConnexion:empty {
+    display: none;
+}
+
+/* Apparence des messages */
+#messageConnexion {
+    padding: 12px;
+    border-radius: 10px;
+
+    font-size: 14px;
+    text-align: center;
+
+    margin-bottom: 15px;
+}
+
+/* Message d'erreur */
+#messageConnexion.erreur {
+    background-color: #ffe5e5;
+    border: 1px solid #dc8585;
+    color: #b83232;
+}
+
+/* Message de confirmation */
+#messageConnexion.succes {
+    background-color: #e4f4ea;
+    border: 1px solid #80ba96;
+    color: #23683e;
+}
+
+/* Pied de la carte */
+.pied-connexion {
+    margin: 25px 0 0;
+    padding-top: 20px;
+
+    border-top: 1px solid #ead5dc;
+
+    text-align: center;
+    font-size: 13px;
+    color: #806b73;
+}
+
+/* ========================================
+   ADAPTATION AUX TÉLÉPHONES
+======================================== */
+
+@media (max-width: 500px) {
+
+    #pageConnexion {
+        padding: 15px;
+    }
+
+    .carte-connexion {
+        padding: 25px;
+        border-radius: 18px;
+    }
+
+    .entete-connexion h1 {
+        font-size: 25px;
+    }
+
+    .options-connexion {
+        gap: 15px;
+    }
+}
