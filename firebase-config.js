@@ -14,6 +14,21 @@ import {
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
+// ========================================
+// IMPORTATION DE FIRESTORE
+// ========================================
+
+import {
+    getFirestore,
+    doc,
+    getDocFromServer,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    collection,
+    onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
 // Configuration du projet Les tricots de Jo
 
 const firebaseConfig = {
@@ -28,6 +43,16 @@ const firebaseConfig = {
 
 // Initialise Firebase avec notre configuration
 export const app = initializeApp(firebaseConfig);
+
+// ========================================
+// INITIALISATION DE FIRESTORE
+// ========================================
+
+// Initialise la base de données
+export const db = getFirestore(app);
+
+// Confirme l'initialisation de Firestore
+console.log("✅ Firestore initialisé avec succès!");
 
 // Confirme le chargement de Firebase
 console.log("✅ Firebase initialisé avec succès!");
@@ -129,3 +154,45 @@ onAuthStateChanged(auth, (utilisateur) => {
         btnDeconnexion.hidden = true;
     }
 });
+
+
+
+// ========================================
+// TEST DE CONNEXION À FIRESTORE
+// ========================================
+
+onAuthStateChanged(auth, async (utilisateur) => {
+
+    // Attend que l'utilisateur soit connecté
+    if (!utilisateur) {
+        console.log("⏳ En attente de connexion Google...");
+        return;
+    }
+
+    try {
+
+        // Référence les paramètres du site
+        const reference = doc(db, "parametres", "tarifs");
+
+        // Vérifie les permissions directement sur le serveur
+        const resultat = await getDocFromServer(reference);
+
+        console.log("✅ Accès à Firestore autorisé!");
+
+        // Vérifie si des paramètres existent déjà
+        if (resultat.exists()) {
+
+            console.log("✅ Paramètres trouvés!");
+
+        } else {
+
+            console.log("📁 Aucun paramètre enregistré pour le moment.");
+
+        }
+
+    } catch (erreur) {
+
+        console.error("❌ Erreur Firestore :", erreur.code, erreur.message);
+
+    }
+});    
