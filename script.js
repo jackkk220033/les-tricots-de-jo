@@ -191,12 +191,77 @@ function afficherPatrons() {
         const titre = document.createElement("h3");
         titre.textContent = patron.titre;
 
-        // Ajoute les notes
-        const notes = document.createElement("p");
-        notes.textContent = patron.notes;
+        // ========================================
+        // APERÇU DES NOTES DU PATRON
+        // ========================================
 
-        // Assemble la carte
-        carte.append(titre, notes);
+        // Ajoute le titre à la carte
+        carte.append(titre);
+
+        // Recupere les notes du patron
+        const texte = (patron.notes || "").trim();
+
+        // Verifie si des notes existent
+        if (texte) {
+
+            // Conserve les trois premieres lignes
+            // avec un maximun de 100 caracteres
+            const extrait = texte
+                .split("\n")
+                .slice(0, 3)
+                .join("\n")
+                .slice(0, 100);
+
+            // Verifie si les notes sont trop longues
+            const long = extrait.length < texte.length;
+
+            // Cree le paragraphe des notes
+            const notes = document.createElement("p");
+
+            // Ajoute les trois petits si necessaire
+            notes.textContent = long
+                ? extrait.trimEnd() + "..."
+                : texte;
+
+            // Ajoute les notes a la carte
+            carte.append(notes);
+
+            // Affiche le bouton seulement si necessaire
+            if (long) {
+                const lire = boutonAction(
+
+                    "Lire la suite",
+
+                    "lire-notes",
+
+                    () => {
+
+                        // Affiche le nom du patron
+                        document.getElementById("titreLecture")
+                            .textContent = patron.titre;
+
+                        // Affiche les notes completes
+                        document.getElementById("texteLecture")
+                            .textContent = texte;
+
+                        // Recupere la fenetre
+                        const popup =
+                            document.getElementById("lectureNotes");
+
+                        // Ouvre la fenetre
+                        popup.showModal();
+
+                        // Remonte au debut des notes
+                        popup.scrollTop = 0;
+                    }
+                );
+
+                // Ajoute le bouton a la carte
+                carte.append(lire);
+            }
+        }
+
+        // Affiche les fichiers associés au patron
         afficherDocuments(carte, patron);
 
         // Crée le bouton Modifier
@@ -874,6 +939,10 @@ function ouvrirCreation(creation = null) {
     document.getElementById("prixCreation").value = creation?.prix ?? "";
     document.getElementById("quantiteCreation").value = creation?.quantite ?? "";
 
+    // Recharge le prix de vente en boutique
+    zone("prixBoutique").value =
+        creation?.prixBoutique ?? "";
+
     // Recharge les informations du calculateur
     document.getElementById("modeCalcul").value =
         creation?.modeCalcul ?? "unite";
@@ -884,10 +953,25 @@ function ouvrirCreation(creation = null) {
     document.getElementById("autresCouts").value =
         creation?.autresCouts ?? "";
 
-    document.getElementById("commissionCreation").value =
-        creation?.commission ?? "";
-
     document.getElementById("margeCreation").value = creation?.marge ?? "";
+
+    // ========================================
+    // APPLICATION DES TARIFS PAR DÉFAUT
+    // ========================================
+
+    // Applique les paramètres seulement lorsqu'on
+    // ajoute une nouvelle création
+    if (!creation) {
+
+        // Tarif horaire
+        zone("tauxCreation").value =
+            tarifsJo.taux ?? "";
+
+        // Marge de profit
+        zone("margeCreation").value =
+            tarifsJo.marge ?? "";
+
+    }
 
     // Réinitialise les lignes de laine
     const liste = document.getElementById("lignesLaine");
@@ -1114,11 +1198,13 @@ function enregistrerCreation(fermer = true, terminee = creationEnEdition?.termin
         taille: valeur("tailleCreation"),
         taux: valeur("tauxCreation"),
         prix: valeur("prixCreation"),
+        // Prix de vente en boutique
+        prixBoutique: valeur("prixBoutique"),
         quantite: valeur("quantiteCreation"),
         modeCalcul: valeur("modeCalcul"),
         piecesLot: valeur("piecesLot"),
         autresCouts: valeur("autresCouts"),
-        commission: valeur("commissionCreation"),
+        commission: String(COMMISSION_BOUTIQUE),
         marge: valeur("margeCreation"),
         seances: [...seances], debutChrono, terminee
     };
@@ -1193,7 +1279,8 @@ function afficherCreations() {
         carte.append(titre, statut);
 
         const infos = [];
-        if (creation.prix != null && creation.prix !== "") infos.push(dollars.format(creation.prix));
+        if (creation.prix != null && creation.prix !== "") infos.push((creation.prixBoutique ? "Marché / Facebook " : "") + dollars.format(creation.prix));
+        if (creation.prixBoutique) infos.push("Boutique " + dollars.format(creation.prixBoutique));
         if (creation.quantite != null && creation.quantite !== "") infos.push("Stock : " + creation.quantite);
         if (infos.length) {
             const detail = document.createElement("p");
@@ -1469,11 +1556,40 @@ function supprimerSeance(index) {
 // ========================================
 // TARIF HORAIRE ET PRIX DE VENTE PAR UNITÉ
 // ========================================
+// Le lieu de vente détermine la commission, même pour une ancienne fiche.
+// Les montants sont en cents. On arrondit une seule fois par vente.
+const COMMISSION_BOUTIQUE = 30;
+function partBoutique(montant) {
+    return Math.round(montant * COMMISSION_BOUTIQUE / 100);
+}
+
 let prixSuggere = null;
-const champsPrix = ["modeCalcul", "piecesLot", "tauxCreation", "autresCouts",
-    "commissionCreation", "margeCreation", "prixCreation", "quantiteCreation"];
+
+// Prix suggéré sans commission
+let prixMarcheSuggere = null;
+
+// Champs qui déclenchent un nouveau calcul
+const champsPrix = [
+    "modeCalcul",
+    "piecesLot",
+    "tauxCreation",
+    "autresCouts",
+    "margeCreation",
+    "prixCreation",
+    "prixBoutique",
+    "quantiteCreation"
+];
 
 function erreurPrix() {
+
+    // Vérifie qu'un prix habituel existe
+    // lorsqu'un prix boutique est indiqué
+    if (valeur("prixBoutique") &&
+        !(Number(valeur("prixCreation")) > 0)) {
+
+        return "Entre aussi le prix habituel.";
+    }
+
     if (erreurLaine) return erreurLaine;
     const lot = valeur("modeCalcul") === "lot";
     if (lot && !valeur("piecesLot")) return "Entrez le nombre de pièces du lot.";
@@ -1484,8 +1600,6 @@ function erreurPrix() {
             return "Valeur à vérifier : " + nom;
         }
     }
-    const somme = Number(valeur("commissionCreation")) + Number(valeur("margeCreation"));
-    if (somme >= 100) return "La commission et la marge doivent totaliser moins de 100 %.";
     return "";
 }
 
@@ -1505,7 +1619,8 @@ function calculerPrix(totalSecondes, coutLaine, autres, pieces, taux, commission
     const partDisponible = 1 - (commission + marge) / 100;
     // Si les deux montants affichés sont arrondis vers le haut, on les couvre aussi.
     const base = Math.max((materiaux + travail) * 100, cents(materiaux) + cents(travail));
-    const prix = Math.ceil(base / partDisponible - 1e-8) / 100;
+    // Avec une marge de 70 % ou plus, seule la suggestion directe est possible.
+    const prix = partDisponible > 0 ? Math.ceil(base / partDisponible - 1e-8) / 100 : null;
     return { secondes, travail, materiaux, prix };
 }
 
@@ -1514,9 +1629,12 @@ function actualiserPrix() {
     document.getElementById("zoneLot").hidden = !lot;
     const bilan = document.getElementById("bilanCreation");
     const bouton = document.getElementById("btnPrixSuggere");
+    const unique = document.getElementById("btnPrixUnique");
+    unique.disabled = true;
     const erreur = erreurPrix();
     if (erreur) {
         bilan.textContent = erreur;
+        prixMarcheSuggere = null;
         prixSuggere = null;
         bouton.disabled = true;
         return;
@@ -1525,11 +1643,14 @@ function actualiserPrix() {
     const pieces = lot ? Number(valeur("piecesLot")) : 1;
     const taux = Number(valeur("tauxCreation"));
     const autres = Number(valeur("autresCouts"));
-    const commission = Number(valeur("commissionCreation"));
+    const commission = COMMISSION_BOUTIQUE;
     const marge = Number(valeur("margeCreation"));
-    const calcul = calculerPrix(calculerTempsTotal(), coutLaineActuel, autres, pieces, taux, commission, marge);
+    const temps = calculerTempsTotal();
+    const calcul = calculerPrix(temps, coutLaineActuel, autres, pieces, taux, commission, marge);
     prixSuggere = calcul.prix;
+    prixMarcheSuggere = calculerPrix(temps, coutLaineActuel, autres, pieces, taux, 0, marge).prix;
     bouton.disabled = !(prixSuggere > 0);
+    unique.disabled = !(Number(valeur("prixCreation")) > 0 || prixMarcheSuggere > 0);
     bilan.replaceChildren();
 
     // Les montants affichés et soustraits ici sont arrondis au cent.
@@ -1553,29 +1674,64 @@ function actualiserPrix() {
     resultat("Total des dépenses / unité", argent(depenses));
     resultat("Temps / unité", formaterTemps(Math.round(calcul.secondes)));
     resultat("Travail facturé à " + dollars.format(taux) + "/h", argent(travail));
-    resultat("Prix suggéré / unité", dollars.format(prixSuggere), "prix-suggere");
-    const prevu = cents(prixSuggere) - cents(prixSuggere * commission / 100) - depenses - travail;
-    resultat("Profit prévu en plus du travail", argent(prevu));
+    if (temps > 0 && !taux) {
+        resultat("Tarif horaire vide ou nul", "Temps non facturé", "alerte-tarif");
+    }
+    resultat("Prix habituel suggéré", dollars.format(prixMarcheSuggere), "prix-suggere");
 
-    // Le prix choisi peut être différent de la suggestion.
-    if (valeur("prixCreation") !== "") {
-        const vente = Number(valeur("prixCreation"));
-        const frais = cents(vente * commission / 100);
-        const revenu = cents(vente) - frais - depenses;
-        const profit = revenu - travail;
-        resultat("Prix de vente choisi", dollars.format(vente), "prix-choisi");
-        resultat("Commission", argent(frais));
-        resultat("Revenu après dépenses et commission", argent(revenu));
-        resultat(profit < 0 ? "Manque pour couvrir le tarif" : "Profit en plus du travail",
-            argent(profit), profit < 0 ? "profit-negatif" : "profit-positif");
+    // Sans prix en boutique, le même prix sert aux deux calculs.
+    const habituel = valeur("prixCreation");
+    const direct = cents(Number(habituel || prixMarcheSuggere));
+    const prixSpecial = valeur("prixBoutique");
+    const boutique = prixSpecial ? cents(Number(prixSpecial)) : direct;
+    const frais = partBoutique(boutique);
+
+    function gain(titre, montant) {
+        resultat(titre, argent(montant), montant >= 0 ? "profit-positif" : "profit-negatif");
+    }
+
+    resultat("Marché et Facebook", argent(direct), "lieu-prix");
+    resultat("Commission · 0 %", argent(0));
+    gain("Pour Jo après dépenses", direct - depenses);
+
+    resultat(prixSpecial ? "Boutique · prix personnalisé" : "Boutique · même prix",
+        argent(boutique), "lieu-prix");
+    resultat("Part de la boutique · 30 %", argent(frais));
+    resultat("Part de Jo · 70 %", argent(boutique - frais));
+    gain("Pour Jo après dépenses", boutique - frais - depenses);
+
+    // Cette option ne modifie aucun prix tant que Jo ne la sélectionne pas.
+    if (prixSuggere === null) {
+        resultat("Option boutique", "Marge de 70 % ou plus impossible avec la commission.", "option-prix");
+    } else if (prixSuggere > 0 && cents(prixSuggere) !== boutique) {
+        const ajuste = cents(prixSuggere);
+        resultat("Prix boutique suggéré · facultatif", argent(ajuste), "option-prix");
+        resultat("Pour Jo à ce prix après commission et dépenses",
+            argent(ajuste - partBoutique(ajuste) - depenses), "detail-option");
     }
 }
 
-// Seul ce bouton remplace le prix saisi à la main.
-function appliquerPrixSuggere() {
+function personnaliserPrix() {
+    const champ = document.getElementById("prixCreation");
+    champ.scrollIntoView({ block: "center" });
+    champ.focus();
+    champ.select();
+}
+
+function appliquerPrixSuggere(deuxPrix) {
     actualiserPrix();
-    if (!(prixSuggere > 0)) return;
-    document.getElementById("prixCreation").value = prixSuggere.toFixed(2);
+    if (prixMarcheSuggere === null) return;
+    if (deuxPrix) {
+        if (!(prixSuggere > 0)) return;
+        zone("prixCreation").value = prixMarcheSuggere.toFixed(2);
+        zone("prixBoutique").value = prixSuggere.toFixed(2);
+    } else {
+        if (!(Number(valeur("prixCreation")) > 0)) {
+            if (!(prixMarcheSuggere > 0)) return;
+            zone("prixCreation").value = prixMarcheSuggere.toFixed(2);
+        }
+        zone("prixBoutique").value = "";
+    }
     actualiserPrix();
 }
 
@@ -1634,9 +1790,6 @@ function ouvrirVente() {
     // Réinitialise le paiement
     zone("paiementVente").value = "Comptant";
 
-    // Vide le nom du marché ou de la boutique
-    zone("lieuVente").value = "";
-
     // Réinitialise les informations du client
     zone("clientVente").value = "";
     zone("courrielVente").value = "";
@@ -1655,11 +1808,8 @@ function ouvrirVente() {
         // Crée une ligne pour chaque article
         const ligne = document.createElement("label");
 
-        // Affiche le nom, le prix et le stock
-        ligne.textContent =
-            c.nom + " · " +
-            dollars.format(c.prix) +
-            " · Stock " + c.quantite;
+        const info = document.createElement("span");
+        ligne.append(info);
 
         // Crée le champ de quantité
         const champ = document.createElement("input");
@@ -1680,7 +1830,7 @@ function ouvrirVente() {
         zone("panierVente").append(ligne);
 
         // Mémorise la création et son champ
-        panier.push({ c, champ });
+        panier.push({ c, champ, info });
     }
 
     // Vérifie si des articles sont disponibles
@@ -1719,14 +1869,24 @@ function totalPanier() {
     const boutique =
         valeur("typeVente") === "Boutique";
 
+    zone("aideVente").textContent = boutique
+        ? "La boutique reçoit 30 % du prix des articles avant rabais, hors livraison."
+        : "Vente directe · Jo garde 100 % du prix des articles avant ses dépenses.";
+
     // Désactive le bouton au départ
     const bouton = zone("validerVente");
 
     bouton.disabled = true;
 
-    // Parcourt les articles du panier
-    for (const { c, champ } of panier) {
+    // Actualise les prix sans perdre les quantités.
+    for (const article of panier) {
+        const c = article.c;
+        const prix = boutique && c.prixBoutique ? c.prixBoutique : c.prix;
+        article.prix = cents(Number(prix));
+        article.info.textContent = c.nom + " · " + argentVente(article.prix) + " · Stock " + c.quantite;
+    }
 
+    for (const { c, champ, prix } of panier) {
         // Vérifie que la quantité est valide
         if (!champ.validity.valid) {
 
@@ -1742,39 +1902,17 @@ function totalPanier() {
         // Ignore les articles non sélectionnés
         if (!q) continue;
 
-        // Prix unitaire en cents
-        const prix = cents(Number(c.prix));
-
         // Prix total de cet article
         const montant = prix * q;
-
-        // Calcule la commission de la boutique
-        const commission = boutique
-            ? Math.round(
-                montant * Number(c.commission || 0) / 100
-            )
-            : 0;
 
         // Vérifie si la création provient d'un lot
         const pieces = c.modeCalcul === "lot"
             ? Number(c.piecesLot)
             : 1;
 
-        // Additionne les séances de fabrication terminées
-        const temps = (c.seances || []).reduce(
-            (s, a) => s + (a.fin - a.debut), 0
-        );
-
-        // Réutilise le calculateur de l'inventaire
-        const couts = calculerPrix(
-            Math.floor(temps / 1000),
-            Number(c.coutLaine || 0),
-            Number(c.autresCouts || 0),
-            pieces,
-            Number(c.taux || 0),
-            0,
-            0
-        );
+        // Seules les dépenses réelles sont retirées du prix.
+        const depenses = cents((Number(c.coutLaine || 0) +
+            Number(c.autresCouts || 0)) / pieces);
 
         // Enregistre les informations de l'article
         lignes.push({
@@ -1787,15 +1925,7 @@ function totalPanier() {
         // Additionne les montants
         total += montant;
 
-        frais += commission;
-
-        // Calcule le profit après les dépenses
-        // et la rémunération du travail
-        profit += montant - commission -
-            q * (
-                cents(couts.materiaux) +
-                cents(couts.travail)
-            );
+        profit += montant - q * depenses;
     }
 
     // ========================================
@@ -1829,8 +1959,9 @@ function totalPanier() {
     // Calcule le montant final de la facture
     total = sousTotal - rabais + livraison;
 
-    // Le rabais réduit le profit
-    profit -= rabais;
+    // La livraison est refacturée au coût. Le rabais réduit le gain de Jo.
+    frais = boutique ? partBoutique(sousTotal) : 0;
+    profit -= rabais + frais;
 
     // Active le bouton si le panier contient un article
     bouton.disabled = !lignes.length;
@@ -1838,8 +1969,8 @@ function totalPanier() {
     // Affiche les résultats
     zone("totalVente").textContent =
         "À payer  " + argentVente(total) +
-        "\nCommission  " + argentVente(frais) +
-        "\nProfit après travail  " + argentVente(profit);
+        (boutique ? "\nCommission boutique · 30 %  " : "\nCommission · 0 %  ") + argentVente(frais) +
+        "\nPour Jo, salaire inclus  " + argentVente(profit);
 
     // Retourne toutes les informations du panier
     return {
@@ -1914,19 +2045,6 @@ function enregistrerVente() {
     // Empêche une deuxième sauvegarde après fermeture
     if (!zone("popupVente").open) return;
 
-    // Récupère le nom du marché ou de la boutique
-    const nom = valeur("lieuVente")
-        .trim()
-        .replace(/\s+/g, " ");
-
-    // Vérifie le nom
-    if (!nom) {
-
-        alert("Entre le nom du marché ou de la boutique.");
-
-        return;
-    }
-
     // Vérifie le format du courriel si un courriel est entré
     if (!zone("courrielVente").reportValidity()) {
         return;
@@ -1943,6 +2061,7 @@ function enregistrerVente() {
 
         // Récupère les calculs du panier
         ...ticket,
+        salaireInclus: true,
 
         // Génère le numéro de facture
         numero: ventes.length + 1,
@@ -1950,8 +2069,8 @@ function enregistrerVente() {
         // Date automatique
         date: new Date().toLocaleDateString("fr-CA"),
 
-        // Lieu de la vente
-        lieu: valeur("typeVente") + " · " + nom,
+        // Enregistre uniquement le type de vente
+        lieu: valeur("typeVente"),
 
         // Informations du client
         client: valeur("clientVente").trim(),
@@ -2051,6 +2170,10 @@ function carteVente(v) {
     // Articles achetés
     ligne("articlesJo", articles);
 
+    if (!v.annulee && v.salaireInclus) {
+        ligne("revenuJo", "Pour Jo, salaire inclus · " + argentVente(v.profit));
+    }
+
     // Affiche le statut de la transaction
     ligne(
         v.annulee ? "annuleJo" : "payeJo",
@@ -2062,6 +2185,15 @@ function carteVente(v) {
 
     // Boutons des ventes actives
     if (!v.annulee) {
+
+        if (v.frais > 0) {
+            ligne("fraisJo", (v.versee ? "Commission versée · " : "Commission à verser · ") +
+                argentVente(v.frais));
+            carte.append(boutonAction(
+                v.versee ? "Remettre à verser" : "Marquer comme versée",
+                "btn-modifier suiviJo", () => basculerCommission(v)
+            ));
+        }
 
         // Ouvre la facture dans un nouvel onglet
         carte.append(
@@ -2111,6 +2243,7 @@ function afficherVentes() {
     historique.replaceChildren();
     totaux.replaceChildren();
 
+    afficherCommissions();
     // Prépare les statistiques
     const groupes = new Map();
 
@@ -2144,7 +2277,13 @@ function afficherVentes() {
 
         // Additionne les revenus et profits
         g.total += v.total;
-        g.profit += v.profit;
+        if (v.salaireInclus) {
+            g.profit += v.profit;
+            g.avecSalaire = true;
+        } else {
+            // Le détail des dépenses au jour de ces ventes n'a pas été conservé.
+            g.ancien = true;
+        }
 
         groupes.set(cle, g);
     }
@@ -2166,8 +2305,8 @@ function afficherVentes() {
 
             "\nVentes " + argentVente(g.total) +
 
-            " · Profit après travail " +
-            argentVente(g.profit) +
+            (g.avecSalaire ? " · Pour Jo, salaire inclus " + argentVente(g.profit) : "") +
+            (g.ancien ? "\nLe gain pour Jo exclut les anciennes ventes. Le total des ventes les inclut." : "") +
 
             "\nComptant " + argentVente(g.Comptant) +
 
@@ -2180,3 +2319,198 @@ function afficherVentes() {
 }
 // Recharge les ventes au démarrage du site
 afficherVentes();
+
+// ========================================
+// GESTION DES PARAMÈTRES
+// ========================================
+
+// cle de sauvegarder des tarifs
+const cleTarifs = "jo.tarifs.v1";
+
+// Recupere le formulaire des tarifs
+const formTarifs = zone("formTarifs");
+
+// Recupere les tarif enregistres
+// Sinon, utilis un objet vide
+let tarifsJo = lireListe(cleTarifs)[0] ?? {};
+
+// ========================================
+// CHARGEMENT DES TARIFS
+// ========================================
+
+// Recharge le tarif horaire
+zone("tauxDefaut").value =
+    tarifsJo.taux ?? "";
+
+// Recharge la marge de profit
+zone("margeDefaut").value =
+    tarifsJo.marge ?? "";
+
+// Aperçu automatique des tarifs
+function apercuTarifs() {
+
+    // Récupère les champs du formulaire
+    const champTaux = zone("tauxDefaut");
+    const champMarge = zone("margeDefaut");
+
+    // Récupère la zone du résultat
+    const exemple = zone("exempleTarifs");
+
+    // Efface la confirmation précédente
+    zone("etatTarifs").textContent = "";
+
+    // Vérifie les champs numériques
+    if (!champTaux.validity.valid ||
+        !champMarge.validity.valid) {
+
+        exemple.textContent =
+            "Vérifie les valeurs saisies.";
+
+        return false;
+    }
+
+    // Convertit les valeurs en nombres
+    const taux = Number(champTaux.value);
+
+    const marge = Number(champMarge.value);
+
+    const commission = COMMISSION_BOUTIQUE;
+
+    // ========================================
+    // EXEMPLE DE FABRICATION
+    // ========================================
+
+    // Une heure de fabrication
+    const temps = 3600;
+
+    // Dix dollars de laine
+    const laine = 10;
+
+    // Aucun autre coût
+    const autresCouts = 0;
+
+    // Une seule création
+    const quantite = 1;
+
+    // Utilise le calculateur de l'inventaire
+    const calcul = calculerPrix(
+        temps,
+        laine,
+        autresCouts,
+        quantite,
+        taux,
+        commission,
+        marge
+    );
+
+    const marche = calculerPrix(temps, laine, autresCouts, quantite, taux, 0, marge);
+    const prix = cents(marche.prix);
+    const cout = cents(laine);
+    exemple.textContent =
+        "Exemple pour 1 h de travail et 10 $ de laine" +
+        "\nMême prix partout · " + argentVente(prix) +
+        "\nPour Jo au marché et sur Facebook · " + argentVente(prix - cout) +
+        "\nPour Jo en boutique · " + argentVente(prix - partBoutique(prix) - cout) +
+        (calcul.prix === null ? "\nMarge de 70 % ou plus impossible en boutique."
+            : "\nPrix boutique facultatif · " + dollars.format(calcul.prix));
+
+    return true;
+}
+
+// Recalcule lorsque les valeur changent
+formTarifs.addEventListener("input", apercuTarifs);
+
+// Affiche le calcul au demarage du site
+apercuTarifs();
+
+// ========================================
+// SAUVEGARDE DES TARIFS PAR DÉFAUT
+// ========================================
+
+formTarifs.addEventListener("submit", event => {
+
+    // Empeche le rechargement de la page
+    event.preventDefault();
+
+    // Verifie les informations
+    if (!apercuTarifs()) return;
+
+    // Prepare les nauveaux parametres
+    const nouveau = {
+
+        taux: valeur("tauxDefaut"),
+
+        marge: valeur("margeDefaut"),
+
+        commission: String(COMMISSION_BOUTIQUE)
+    };
+
+    // Sauvegarder dans le navigateur
+    if (!sauvegarderListe(cleTarifs, [nouveau])) {
+
+        return;
+    }
+
+    // Actualise les parametres en memoire
+    tarifsJo = nouveau;
+
+    // Affiche une confirmation 
+    zone("etatTarifs").textContent =
+        "✓ Tarifs enregistrés";
+});
+// Suivi manuel, sans transfert bancaire.
+function basculerCommission(v) {
+    if (v.annulee || !v.frais || !ventes.includes(v)) return;
+    const action = v.versee ? "Remettre à verser" : "Marquer la commission comme versée";
+    if (!confirm(action + " · " + argentVente(v.frais) + " ?")) return;
+    const liste = ventes.map(x => x === v ? { ...x, versee: !x.versee } : x);
+    if (!sauvegarderListe(cleVentes, liste)) return;
+    ventes = liste;
+    afficherVentes();
+}
+
+function afficherCommissions() {
+    const zoneJo = zone("commissionsJo");
+    zoneJo.replaceChildren();
+    const mois = new Map();
+    for (const v of ventes) {
+        if (v.annulee || !v.frais) continue;
+        const cle = v.date.slice(0, 7);
+        const m = mois.get(cle) || { paye: 0, reste: 0 };
+        if (v.versee) m.paye += v.frais;
+        else m.reste += v.frais;
+        mois.set(cle, m);
+    }
+    zone("suiviCommissions").hidden = !mois.size;
+    if (!mois.size) {
+        zoneJo.textContent = "Aucune commission. Les ventes en boutique avec commission apparaîtront ici.";
+        return;
+    }
+
+    const formatMois = new Intl.DateTimeFormat("fr-CA", { month: "long", year: "numeric" });
+    for (const cle of [...mois.keys()].sort().reverse()) {
+        const m = mois.get(cle);
+        const [annee, numero] = cle.split("-").map(Number);
+        const date = new Date(annee, numero - 1, 1);
+        const carte = document.createElement("article");
+        carte.className = "carte-commission";
+        const titre = document.createElement("h3");
+        titre.textContent = Number.isFinite(date.getTime()) ? formatMois.format(date) : cle;
+        carte.append(titre);
+
+        function ligne(libelle, montant, classe) {
+            const p = document.createElement("p");
+            p.className = classe;
+            const label = document.createElement("span");
+            label.textContent = libelle;
+            const prix = document.createElement("strong");
+            prix.textContent = argentVente(montant);
+            p.append(label, prix);
+            carte.append(p);
+        }
+        ligne("Total des commissions", m.paye + m.reste, "commission-total");
+        ligne("Déjà versé", m.paye, "commission-payee");
+        ligne("À verser", m.reste, m.reste ? "commission-due" : "commission-reglee");
+        zoneJo.append(carte);
+    }
+}

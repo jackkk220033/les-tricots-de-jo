@@ -525,7 +525,7 @@ input[type="number"] {
 }
 
 /* Bouton du prix suggéré */
-#btnPrixSuggere {
+#btnPrixUnique {
     background-color: #945568;
     color: white;
     width: 100%;
@@ -533,7 +533,7 @@ input[type="number"] {
 }
 
 /* Survol du bouton */
-#btnPrixSuggere:hover {
+#btnPrixUnique:hover {
     background-color: #784254;
 }
 
@@ -1038,7 +1038,8 @@ a:focus-visible {
 }
 
 /* Titres de la section Ventes */
-#ventes > h2 {
+#dashboard>h2,
+#ventes>h2 {
     color: #784254;
     margin-top: 35px;
     font-size: 21px;
@@ -1050,4 +1051,629 @@ a:focus-visible {
     border-bottom: 1px solid #e8d5d5;
     padding-bottom: 10px;
     margin-top: 25px;
+}
+
+/* ========================================
+   NOUVELLES COULEURS DU SITE
+======================================== */
+
+/* Couleurs principales du site */
+:root {
+    --fond-site: #efd6de;
+    --fond-menu: #ddb5c2;
+    --fond-carte: #ffffff;
+    --contour: #885269;
+    --titre-rose: #784254;
+}
+
+/* Arriere-plan general */
+body {
+    background-color: var(--fond-site);
+}
+
+/* Zone principale */
+main {
+    background-color: var(--fond-site);
+}
+
+/* Menu de navigation */
+nav {
+    background-color: var(--fond-menu);
+    border-right: 2px solid var(--contour);
+}
+
+/* Boutons du menu */
+nav button {
+    border: 2px solid #aa7587;
+}
+
+/* Page actuellement sélectionnée */
+nav button[aria-current="page"] {
+    background-color: white;
+    border: 2px solid var(--contour);
+    color: var(--titre-rose);
+    font-weight: bold;
+}
+
+/* Survol du menu */
+nav button:hover {
+    background-color: #ffffff;
+    border-color: var(--contour);
+}
+
+/* ========================================
+   CONTOURS DES CARTES
+======================================== */
+
+/* Patrons, laines, créations et ventes */
+.carte-patron,
+.carte-laine,
+.carte-creation,
+#historiqueVentes .ticketJo {
+
+    background-color: var(--fond-carte);
+
+    border: 2px solid var(--contour);
+
+    border-radius: 16px;
+
+    box-shadow: 0 4px 10px #00000015;
+
+    transition: 0.2s;
+}
+
+/* Effet au passage de la souris */
+.carte-patron:hover,
+.carte-laine:hover,
+.carte-creation:hover,
+#historiqueVentes .ticketJo:hover {
+
+    border-color: #633447;
+
+    box-shadow: 0 6px 16px #00000025;
+
+    transform: translateY(-3px);
+}
+
+/* Titres des cartes */
+.carte-patron h3,
+.carte-laine h3,
+.carte-creation h3 {
+
+    color: var(--titre-rose);
+
+    font-size: 20px;
+
+    padding-bottom: 12px;
+
+    border-bottom: 2px solid #e8d5d5;
+}
+
+/* ========================================
+   CONTOURS DES BOUTONS
+======================================== */
+
+/* Bouton Modifier et Ouvrir */
+.btn-modifier {
+    border: 1px solid #b67a8e;
+}
+
+/* Bouton Supprimer */
+.btn-supprimer {
+    border: 1px solid #dc8585;
+}
+
+/* Bouton Ajouter */
+.btn-ajouter {
+    border: 2px solid #784254;
+}
+
+/* ========================================
+   FENÊTRES ET FORMULAIRES
+======================================== */
+
+/* Contour des fenêtres */
+dialog {
+    background-color: white;
+    border: 2px solid var(--contour);
+}
+
+/* Contour des champs */
+dialog input,
+dialog textarea,
+dialog select {
+    border: 1.5px solid #aa8995;
+}
+
+/* Sections du calculateur */
+#bilanCreation,
+#totalLaine,
+.chronometre,
+.seance {
+
+    background-color: #f8eaf0;
+
+    border: 1px solid #b98799;
+}
+
+/* Résumé des ventes */
+#totauxVentes p {
+    background-color: white;
+    border: 2px solid var(--contour);
+    border-left: 7px solid var(--contour);
+}
+
+/* Adaptation du menu sur téléphone */
+@media (max-width: 650px) {
+
+    nav {
+        border-right: none;
+        border-bottom: 2px solid var(--contour);
+    }
+}
+
+/* ========================================
+   LECTURE DES NOTES DES PATRONS
+======================================== */
+
+/* Bouton Lire la suite */
+.lire-notes {
+    display: block;
+    background-color: #f0e1e5;
+    color: #784254;
+    border: 1px solid #b67a8e;
+    border-radius: 8px;
+    padding: 10px 15px;
+    margin-bottom: 15px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+/* Survol du bouton */
+.lire-notes:hover {
+    background-color: #945568;
+    color: white;
+}
+
+/* Fenêtre de lecture */
+#lectureNotes {
+    width: 650px;
+    max-width: 95%;
+    max-height: 85vh;
+}
+
+/* Titre du patron */
+#titreLecture {
+    color: #784254;
+    border-bottom: 2px solid #e8d5d5;
+    padding-bottom: 15px;
+    overflow-wrap: anywhere;
+}
+
+/* Notes complètes */
+#texteLecture {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.8;
+    font-size: 16px;
+    background-color: #f8eaf0;
+    border: 1px solid #b98799;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+/* ========================================
+   FOND BLANC ET OMBRE DES CARTES
+======================================== */
+
+#listePatrons .carte-patron,
+#listeLaines .carte-laine,
+#listeCreations .carte-creation,
+#historiqueVentes .ticketJo {
+
+    /* Intérieur blanc */
+    background-color: #ffffff;
+
+    /* Contour rose foncé */
+    border: 2px solid #885269;
+
+    /* Coins arrondis */
+    border-radius: 16px;
+
+    /* Ombre légère */
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+    /* Animation douce */
+    transition: 0.2s;
+}
+
+/* Effet lorsque la souris passe sur une carte */
+#listePatrons .carte-patron:hover,
+#listeLaines .carte-laine:hover,
+#listeCreations .carte-creation:hover,
+#historiqueVentes .ticketJo:hover {
+
+    background-color: #ffffff;
+
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+
+    transform: translateY(-3px);
+}
+
+/* ========================================
+   LIGNE SOUS LES TITRES DES SECTIONS
+======================================== */
+
+#dashboard>h2,
+#ventes>h2 {
+
+    /* Ligne sous titre */
+    border-bottom: 2px solid #945568;
+
+    /* Espace entre le texte et la ligne */
+    padding-bottom: 8px;
+
+    /* Espace entre la ligne et les cartes */
+    margin-bottom: 20px;
+
+    /* Limite la ligne a la largeur du texte */
+    width: fit-content;
+}
+
+/* ========================================
+   PAGE PARAMÈTRES
+======================================== */
+
+/* Carte des paramètres */
+#parametres form {
+    background-color: #ffffff;
+    border: 2px solid #885269;
+    border-radius: 16px;
+    padding: 25px;
+    max-width: 650px;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 12px #00000018;
+    box-sizing: border-box;
+}
+
+/* Titre des sections */
+#parametres h2 {
+    color: #784254;
+    font-size: 21px;
+    margin-top: 0;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #945568;
+    width: fit-content;
+}
+
+/* Texte explicatif */
+#parametres p {
+    font-size: 15px;
+    line-height: 1.6;
+    color: #68575d;
+}
+
+/* Titre des champ */
+#parametres label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 8px;
+    margin-top: 18px;
+}
+
+/* champs de saisie */
+#parametres input,
+#parametres textarea,
+#parametres select {
+    width: 100%;
+    padding: 12px;
+    border: 1.5px solid #aa8995;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+    box-sizing: border-box;
+    background-color: white;
+}
+
+/* Champ selectionne */
+#parametres input:focus,
+#parametres textarea:focus,
+#parametres select:focus {
+    outline: 2px solid #945568;
+}
+
+/* Exemple de calcul du prix */
+#parametres #exempleTarifs {
+    background-color: #f8eaf0;
+    border: 1px solid #b98799;
+    border-radius: 10px;
+    padding: 18px;
+    margin-top: 25px;
+    margin-bottom: 20px;
+    color: #784254;
+    font-weight: bold;
+}
+
+/* Confirmation de sauvegarde */
+#etatTarifs {
+    display: inline-block;
+    color: #237347;
+    font-weight: bold;
+    margin-top: 12px;
+    margin-left: 10px;
+    font-size: 14px;
+}
+
+/* Adaptation pour téléphone */
+@media (max-width: 600px) {
+
+    #parametres form {
+        padding: 18px;
+    }
+
+    #parametres .btn-ajouter {
+        width: 100%;
+    }
+
+    #etatTarifs {
+        display: block;
+        margin-left: 0;
+        text-align: center;
+    }
+}
+
+/* ========================================
+   CARTE DES TARIFS PAR DÉFAUT
+======================================== */
+
+#parametres #formTarifs {
+
+    /* Apparence de la carte */
+    background-color: white;
+    border: 2px solid #885269;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px #00000018;
+
+    /* Dimensions */
+    width: 100%;
+    max-width: 520px;
+    padding: 25px;
+    box-sizing: border-box;
+
+    /* Organisation en deux colonnes */
+    display: grid;
+    grid-template-columns: 1fr 130px;
+    align-items: center;
+    gap: 15px;
+}
+
+/* Le titre et les descriptions occupent toute la largeur */
+#formTarifs h2,
+#formTarifs p,
+#formTarifs button,
+#formTarifs #etatTarifs {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+/* Titres des champs */
+#parametres #formTarifs label {
+    margin: 0;
+    font-size: 15px;
+}
+
+/* Petites cases de saisie */
+#parametres #formTarifs input {
+    width: 100%;
+    padding: 10px;
+    text-align: center;
+    font-size: 16px;
+    margin: 0;
+}
+
+/* Résultat du calcul */
+#parametres #exempleTarifs {
+    margin: 5px 0;
+    text-align: center;
+    padding: 15px;
+    white-space: pre-line;
+}
+
+/* Confirmation de sauvegarde */
+#formTarifs #etatTarifs {
+    text-align: center;
+}
+
+/* Adaptation sur téléphone */
+@media (max-width: 500px) {
+
+    #parametres #formTarifs {
+        grid-template-columns: 1fr;
+        padding: 18px;
+        gap: 12px;
+    }
+}
+
+/* ========================================
+   PRIX MARCHÉ ET BOUTIQUE
+======================================== */
+
+#popupCreation #btnPrixUnique,
+#popupCreation .choix-prix {
+    width: 100%;
+    margin: 0 0 12px;
+    font-weight: bold;
+}
+
+#popupCreation .choix-prix {
+    background-color: #f6e9ed;
+    border: 1px solid #aa7587;
+    color: var(--titre-rose);
+}
+
+#popupCreation .choix-prix:hover {
+    background-color: var(--titre-rose);
+    color: white;
+}
+
+#bilanCreation .ligne-prix strong,
+#commissionsJo strong {
+    font-variant-numeric: tabular-nums;
+}
+
+#bilanCreation .profit-positif,
+#bilanCreation .profit-negatif {
+    padding: 14px;
+    margin: 8px 0;
+    border: none;
+    border-radius: 10px;
+}
+
+#bilanCreation .profit-positif {
+    background-color: #e4f4ea;
+    color: #23683e;
+}
+
+#bilanCreation .profit-negatif {
+    background-color: #ffe5e5;
+    color: #a32727;
+}
+
+/* ========================================
+   COMMISSIONS PAR MOIS ET PAR VENTE
+======================================== */
+
+#commissionsJo {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr));
+    gap: 18px;
+    max-width: 1120px;
+    line-height: 1.5;
+}
+
+.carte-commission {
+    min-width: 0;
+    padding: 20px;
+    border: 2px solid var(--contour);
+    border-radius: 16px;
+    background: var(--fond-carte);
+    box-shadow: 0 4px 12px #00000018;
+    overflow-wrap: anywhere;
+}
+
+.carte-commission h3 {
+    margin: 0 0 12px;
+    color: var(--titre-rose);
+    padding-bottom: 9px;
+    border-bottom: 1px solid #e8d5d5;
+}
+
+.carte-commission h3::first-letter {
+    text-transform: uppercase;
+}
+
+.carte-commission p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 5px 10px;
+    margin: 8px 0 0;
+    font-size: 15px;
+}
+
+.carte-commission .commission-due,
+.carte-commission .commission-reglee {
+    margin-top: 15px;
+    padding: 12px;
+    border-radius: 10px;
+    font-weight: bold;
+    font-size: 17px;
+    background-color: #f6e9ed;
+    color: var(--titre-rose);
+}
+
+.carte-commission .commission-reglee {
+    background-color: #e4f4ea;
+    color: #23683e;
+}
+
+#historiqueVentes .revenuJo,
+#historiqueVentes .fraisJo {
+    flex-basis: 100%;
+    font-weight: bold;
+    color: var(--titre-rose);
+}
+
+#historiqueVentes .suiviJo {
+    background-color: #f6e9ed;
+    color: var(--titre-rose);
+    border: 1px solid #aa7587;
+}
+
+#historiqueVentes .suiviJo:hover {
+    background-color: var(--titre-rose);
+    color: white;
+}
+
+#panierVente label span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 450px) {
+    #bilanCreation {
+        padding: 12px;
+    }
+
+    #bilanCreation .ligne-prix {
+        flex-wrap: wrap;
+        gap: 5px 10px;
+    }
+}
+
+/* Prix par lieu de vente */
+#popupCreation .regle-commission,
+#parametres .regle-commission {
+    padding: 12px 15px;
+    border-left: 4px solid var(--contour);
+    background-color: #f8eaf0;
+    color: #593944;
+    border-radius: 8px;
+    line-height: 1.6;
+}
+
+#bilanCreation .lieu-prix {
+    color: var(--titre-rose);
+    font-weight: bold;
+    font-size: 16px;
+    padding-top: 16px;
+}
+
+#bilanCreation .option-prix,
+#bilanCreation .detail-option {
+    padding: 12px;
+    background: white;
+    color: #653648;
+    border: 1px solid #b98799;
+}
+
+#bilanCreation .option-prix {
+    border-radius: 10px 10px 0 0;
+    margin-top: 16px;
+    font-weight: bold;
+}
+
+#bilanCreation .detail-option {
+    border-radius: 0 0 10px 10px;
+    border-top: 0;
+}
+
+#bilanCreation .alerte-tarif {
+    padding: 12px;
+    background-color: #fff4d6;
+    color: #784308;
+    border-radius: 10px;
 }

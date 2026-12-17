@@ -20,12 +20,24 @@
         <button onclick="afficherPage('laine')">Laine</button>
         <button onclick="afficherPage('inventaire')">Inventaire</button>
         <button onclick="afficherPage('ventes')">Ventes</button>
+
+        <!-- Page des parametres -->
+        <button onclick="afficherPage('parametres')">
+            ⚙ Paramètres
+        </button>
     </nav>
+
+
 
     <main>
         <!-- Seul le tableau de bord est visible au démarrage. -->
         <section id="dashboard">
             <h1>Tableau de bord</h1>
+
+            <h2>Commissions de la boutique</h2>
+            <p class="aide" id="suiviCommissions" hidden>Dans Ventes, marque chaque commission déjà versée.
+                Les commissions sans statut sont comptées dans le montant à verser.</p>
+            <div id="commissionsJo"></div>
         </section>
 
         <!-- ================================= -->
@@ -37,6 +49,25 @@
 
             <!-- Le JavaScript insère les cartes ici. -->
             <div id="listePatrons"></div>
+
+            <!-- ================================= -->
+            <!-- LECTURE DES NOTES DU PATRON        -->
+            <!-- ================================= -->
+
+            <dialog id="lectureNotes" aria-labelledby="titreLecture">
+
+                <!-- Nom du patron -->
+                <h2 id="titreLecture"></h2>
+
+                <!-- Contenu complet des notes -->
+                <p id="texteLecture"></p>
+
+                <!-- Bouton pour fermer -->
+                <button type="button" onclick="this.closest('dialog').close()">
+                    Fermer
+                </button>
+
+            </dialog>
 
             <!-- La même fenêtre sert à ajouter et à modifier un patron. -->
             <dialog id="popupPatron" aria-labelledby="titrePopupPatron">
@@ -251,34 +282,58 @@
 
                 <input type="number" id="autresCouts" min="0" step="0.01" placeholder="Ex. 2.50">
 
-                <!-- Commission de la boutique -->
-                <label for="commissionCreation">Commission (%)</label>
-
-                <input type="number" id="commissionCreation" min="0" max="99.99" step="0.01" placeholder="Ex. 10">
+                <p class="regle-commission">Au marché et sur Facebook, Jo garde 100 % du prix avant ses dépenses.
+                    En boutique, elle garde 70 % et la boutique reçoit 30 %.</p>
 
                 <!-- La marge et la commission sont deux parts du prix de vente. -->
                 <label for="margeCreation">Marge de profit souhaitée (%)</label>
                 <input type="number" id="margeCreation" min="0" max="99.99" step="0.01" placeholder="Ex. 25">
-                <p class="aide">Cette marge s’ajoute à la rémunération du travail. Laissez vide pour facturer uniquement
-                    les coûts et le temps, commission comprise.</p>
+                <p class="aide">Laisse la marge vide pour couvrir les dépenses et ton tarif horaire.
+                    Une marge ajoute un gain en plus du temps facturé.</p>
 
                 <!-- Taux horaire -->
                 <label for="tauxCreation">Tarif facturé au client ($/h)</label>
                 <input type="number" id="tauxCreation" min="0" step="0.01">
 
                 <!-- Prix de vente -->
-                <label for="prixCreation">Prix de vente par unité ($)</label>
+                <label for="prixCreation">Prix habituel · Marché et Facebook ($)</label>
                 <input type="number" id="prixCreation" min="0" step="0.01">
+
+                <!-- Prix différent pour la boutique -->
+                <label for="prixBoutique">
+                    Prix boutique ($) · Facultatif
+                </label>
+
+                <input type="number" id="prixBoutique" min="0.01" step="0.01"
+                    placeholder="Même prix que la vente directe">
+
+                <p class="aide">
+                    Laisse ce champ vide pour vendre au même prix partout.
+                    La boutique prend toujours 30 % du prix pratiqué en boutique.
+                </p>
+
 
                 <!-- Quantité disponible -->
                 <label for="quantiteCreation">Quantité en stock</label>
                 <input type="number" id="quantiteCreation" min="0" step="1">
                 <!-- Résumé des calculs automatiques -->
+                <p class="aide">Le montant pour Jo inclut son temps facturé. Seuls la laine, les autres coûts
+                    et la commission éventuelle sont déduits.</p>
                 <div id="bilanCreation"></div>
 
-                <!-- Applique le prix suggéré automatiquement -->
-                <button type="button" id="btnPrixSuggere" onclick="appliquerPrixSuggere()">
-                    Utiliser le prix suggéré
+                <button type="button" id="btnPrixUnique" onclick="appliquerPrixSuggere(false)">
+                    Même prix partout
+                </button>
+
+                <button type="button" id="btnPrixSuggere" class="choix-prix" onclick="appliquerPrixSuggere(true)">
+                    Utiliser les deux prix suggérés
+                </button>
+
+                <!-- Permet de choisir ses propres prix -->
+                <button type="button" class="choix-prix" onclick="personnaliserPrix()">
+
+                    Personnaliser les prix
+
                 </button>
 
                 <!-- Boutons de la fenêtre -->
@@ -338,16 +393,10 @@
                 <label for="typeVente">Lieu de vente</label>
 
                 <select id="typeVente" onchange="totalPanier()">
-                    <option>Marché</option>
-                    <option>Boutique</option>
+                    <option value="Marché">Marché · 0 %</option>
+                    <option value="Facebook">Facebook · 0 %</option>
+                    <option value="Boutique">Boutique · 30 %</option>
                 </select>
-
-                <!-- Nom du marché ou de la boutique -->
-                <label for="lieuVente">
-                    Nom du marché ou de la boutique
-                </label>
-
-                <input type="text" id="lieuVente" placeholder="Ex. Marché de Noël">
 
                 <!-- Méthode de paiement -->
                 <label for="paiementVente">Paiement reçu</label>
@@ -403,6 +452,7 @@
 
                 <!-- Calcul automatique du total -->
                 <p id="totalVente" aria-live="polite"></p>
+                <p id="aideVente" class="aide"></p>
 
                 <!-- Bouton pour fermer -->
                 <button type="button" onclick="fermerVente()">
@@ -420,6 +470,58 @@
 
             <!-- Zone réservée à l'impression des factures -->
             <pre id="factureVente" hidden></pre>
+
+        </section>
+
+        <!-- ================================= -->
+        <!-- PAGE PARAMÈTRES                   -->
+        <!-- ================================= -->
+
+        <section id="parametres" hidden>
+
+            <h1>Paramètres</h1>
+
+            <!-- ================================= -->
+            <!-- TARIFS PAR DÉFAUT                 -->
+            <!-- ================================= -->
+
+            <form id="formTarifs">
+
+                <h2>Tarifs par défaut</h2>
+
+                <p>
+                    Le tarif et la marge s’appliquent aux nouvelles créations.
+                    Laisse un champ vide pour le remplir plus tard.
+                </p>
+
+                <!-- Tarif horaire -->
+                <label for="tauxDefaut">
+                    Tarif facturé ($/h)
+                </label>
+
+                <input type="number" id="tauxDefaut" min="0" step="0.01" placeholder="Ex. 15.00">
+
+                <!-- Marge de profit -->
+                <label for="margeDefaut">
+                    Marge de profit (%)
+                </label>
+
+                <input type="number" id="margeDefaut" min="0" max="99.99" step="0.01" placeholder="Ex. 25">
+
+                <p class="regle-commission"><strong>Commission selon le lieu de vente</strong><br>
+                    Marché et Facebook · 0 %<br>Boutique · 30 %</p>
+
+                <!-- Exemple de calcul automatique -->
+                <p id="exempleTarifs" aria-live="polite"></p>
+
+                <!-- Bouton pour sauvegarder -->
+                <button type="submit" class="btn-ajouter">
+                    Enregistrer les tarifs
+                </button>
+
+                <!-- Confirmation de sauvegarde -->
+                <span id="etatTarifs" role="status"></span>
+            </form>
 
         </section>
 
