@@ -2214,3 +2214,129 @@ dialog select {
     background: #ffffffea;
     pointer-events: none;
 }
+
+/* ========================================
+   SECTION DU COMPTE UTILISATEUR
+======================================== */
+
+.section-compte {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 2px solid #aa7587;
+}
+
+/* ========================================
+   BOUTON DE CONNEXION GOOGLE
+======================================== */
+
+#btnConnexion {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+
+    width: 100%;
+    padding: 14px 10px;
+
+    background-color: white;
+    color: #403638;
+
+    border: 2px solid #885269;
+    border-radius: 12px;
+
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+
+    cursor: pointer;
+    transition: 0.2s;
+
+    box-shadow: 0 3px 8px #00000015;
+}
+
+/* Effet au survol */
+#btnConnexion:hover {
+    background-color: #f8edf1;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px #00000025;
+}
+
+/* Logo officiel de Google */
+.logo-google {
+    width: 23px;
+    height: 23px;
+    flex-shrink: 0;
+}
+
+/* ========================================
+   INFORMATIONS DE L'UTILISATEUR
+======================================== */
+
+#infoUtilisateur {
+    background-color: white;
+    border: 2px solid #885269;
+    border-radius: 12px;
+    padding: 15px;
+    text-align: center;
+    box-shadow: 0 3px 8px #00000015;
+}
+
+/* Nom de l'utilisateur */
+#nomUtilisateur {
+    margin: 10px 0 0;
+    font-size: 15px;
+    font-weight: bold;
+    color: #784254;
+    overflow-wrap: anywhere;
+}
+
+/* Indicateur vert de connexion */
+.statut-connexion {
+    color: #267347;
+    background-color: #e4f4ea;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+/* ========================================
+   BOUTON DE DÉCONNEXION
+======================================== */
+
+#btnDeconnexion {
+    width: 100%;
+    padding: 12px;
+
+    background-color: #ffe5e5;
+    color: #b83232;
+
+    border: 1.5px solid #dc8585;
+    border-radius: 10px;
+
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+/* Effet au survol */
+#btnDeconnexion:hover {
+    background-color: #b83232;
+    color: white;
+}
+
+/* Adaptation pour téléphone */
+@media (max-width: 650px) {
+
+    .section-compte {
+        width: 100%;
+        margin-top: 10px;
+        padding-top: 12px;
+    }
+}
