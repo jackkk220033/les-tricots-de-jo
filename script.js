@@ -12,6 +12,8 @@ function afficherPage(page) {
         section.hidden = section !== cible;
     });
 
+    if (page === "dashboard") afficherTableau();
+
     // Met en évidence le bouton de la page ouverte.
     document.querySelectorAll("nav button").forEach(bouton => {
         if (bouton.getAttribute("onclick") === "afficherPage('" + page + "')") {
@@ -2514,3 +2516,239 @@ function afficherCommissions() {
         zoneJo.append(carte);
     }
 }
+
+// ========================================
+// TABLEAU DE BORD
+// ========================================
+// Les dates de vente sont locales. Les séances sont stockées en millisecondes.
+// Une période nulle suit le mois courant, même si la page reste ouverte.
+let periodeJo = null;
+let dernierMoisJo = "";
+const formatMoisJo = new Intl.DateTimeFormat("fr-CA", { month: "long", year: "numeric" });
+const formatCourtJo = new Intl.DateTimeFormat("fr-CA", { month: "short" });
+
+function moisJo(date, decalage = 0) {
+    return new Date(date.getFullYear(), date.getMonth() + decalage, 1);
+}
+
+function cleMoisJo(date) {
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+}
+
+function quantiteJo(n, nom) {
+    return n.toLocaleString("fr-CA") + " " + nom + (n > 1 ? "s" : "");
+}
+
+function changerMoisJo(decalage) {
+    const actuel = moisJo(new Date(Date.now()));
+    const suivant = moisJo(periodeJo || actuel, decalage);
+    if (suivant.getFullYear() < 1900) return;
+    periodeJo = suivant < actuel ? suivant : null;
+    afficherTableau();
+}
+
+zone("moisPrecedent").addEventListener("click", () => changerMoisJo(-1));
+zone("moisSuivant").addEventListener("click", () => changerMoisJo(1));
+
+// On utilise le prix et les dépenses inscrits le jour de la vente.
+// Une modification du prix actuel ne change donc pas un mois passé.
+function bilanVentesJo(liste, mois) {
+    const bilan = {
+        total: 0, gain: 0, nombre: 0, articles: 0, anciennes: 0,
+        frais: 0, verse: 0, solde: 0,
+        lieux: new Map(), classement: new Map(), historique: new Map()
+    };
+    for (const v of liste) {
+        if (v.annulee) continue;
+        const montant = Number(v.total) || 0;
+        const frais = Number(v.frais) || 0;
+        if (!v.versee) bilan.solde += frais;
+        const cle = String(v.date).slice(0, 7);
+        bilan.historique.set(cle, (bilan.historique.get(cle) || 0) + montant);
+        if (cle !== mois) continue;
+        bilan.nombre++;
+        bilan.total += montant;
+        bilan.frais += frais;
+        if (v.versee) bilan.verse += frais;
+        if (v.salaireInclus && Number.isFinite(v.profit)) bilan.gain += v.profit;
+        else bilan.anciennes++;
+
+        const lieu = String(v.lieu || "").split(" · ")[0].trim().toLowerCase();
+        bilan.lieux.set(lieu, (bilan.lieux.get(lieu) || 0) + montant);
+        for (const ligne of v.lignes || []) {
+            const q = Number(ligne.q);
+            if (!(q > 0)) continue;
+            bilan.articles += q;
+            const id = ligne.id ?? ligne.nom;
+            const fiche = bilan.classement.get(id) || { nom: ligne.nom, q: 0 };
+            fiche.q += q;
+            bilan.classement.set(id, fiche);
+        }
+    }
+    return bilan;
+}
+
+// Les deux bornes correspondent aux minuits locaux. Une séance traversant
+// minuit le dernier jour d'un mois est répartie entre les deux mois.
+function tempsTravailJo(fiche, debut, fin, maintenant) {
+    let duree = 0;
+    let nombre = 0;
+    function ajouter(a, b) {
+        const intervalle = Math.min(b, fin, maintenant) - Math.max(a, debut);
+        if (intervalle > 0) {
+            duree += intervalle;
+            nombre++;
+        }
+    }
+    for (const s of fiche.seances || []) ajouter(s.debut, s.fin);
+    if (fiche.debutChrono != null) ajouter(fiche.debutChrono, maintenant);
+    return { duree, nombre };
+}
+
+function afficherTempsJo(debut, maintenant) {
+    const fin = moisJo(debut, 1).getTime();
+    let millisecondes = 0;
+    let seancesMois = 0;
+    for (const fiche of creations) {
+        const temps = tempsTravailJo(fiche, debut.getTime(), fin, maintenant);
+        millisecondes += temps.duree;
+        seancesMois += temps.nombre;
+    }
+    const actif = !periodeJo && creations.some(c => c.debutChrono != null);
+    zone("heuresMois").textContent = formaterTemps(Math.floor(millisecondes / 1000));
+    zone("detailTemps").textContent = quantiteJo(seancesMois, "séance") +
+        (actif ? " · Chrono actif" : "");
+}
+
+function elementJo(tag, texte, classe = "") {
+    const el = document.createElement(tag);
+    el.textContent = texte;
+    el.className = classe;
+    return el;
+}
+
+// Chaque colonne donne le montant exact et permet de consulter le mois.
+function graphiqueVentesJo(mois, historique) {
+    const graphe = zone("graphiqueJo");
+    graphe.replaceChildren();
+    const periode = Array.from({ length: 6 }, (_, i) => moisJo(mois, i - 5));
+    const valeurs = periode.map(d => historique.get(cleMoisJo(d)) || 0);
+    const maximum = Math.max(1, ...valeurs);
+    graphe.className = valeurs.some(n => n > 0) ? "" : "graphe-vide";
+    const court = d => formatCourtJo.format(d) + " " + d.getFullYear();
+    zone("periodeVentes").textContent = court(periode[0]) + " – " + court(mois);
+
+    periode.forEach((date, i) => {
+        const montant = valeurs[i];
+        const colonne = boutonAction("", "colonne-jo", () => {
+            if (i === 5) return;
+            changerMoisJo(i - 5);
+            zone("graphiqueJo").children[5].focus();
+        });
+        const nom = formatMoisJo.format(date) + " · " + argentVente(montant);
+        colonne.setAttribute("aria-label", nom);
+
+        if (i === 5) colonne.setAttribute("aria-current", "true");
+        const piste = elementJo("span", "", "piste-jo");
+        const barre = elementJo("span", "", "barre-jo");
+        barre.style.height = (montant / maximum * 100) + "%";
+        if (montant > 0) barre.style.minHeight = "3px";
+        piste.append(barre);
+        const libelle = elementJo("span", formatCourtJo.format(date), "mois-jo");
+        colonne.append(piste, libelle, elementJo("span", nom, "info-barre-jo"));
+        graphe.append(colonne);
+    });
+}
+
+function afficherClassementJo(classement) {
+    const top = zone("topCreations");
+    top.replaceChildren();
+    const cinq = [...classement.values()].sort((a, b) =>
+        b.q - a.q || String(a.nom).localeCompare(String(b.nom), "fr-CA")
+    ).slice(0, 5);
+    zone("topVide").hidden = cinq.length > 0;
+    cinq.forEach((article, i) => {
+        const ligne = elementJo("li", "");
+        ligne.append(elementJo("span", i + 1, "rang-jo"),
+            elementJo("span", article.nom || "Création"),
+            elementJo("strong", quantiteJo(article.q, "unité")));
+        top.append(ligne);
+    });
+}
+
+function afficherAtelierJo(maintenant) {
+    let stock = 0;
+    let modeles = 0;
+    const projets = [];
+    for (const fiche of creations) {
+        const q = Number(fiche.quantite);
+        if (q > 0) { stock += q; modeles++; }
+        if (!fiche.terminee && (fiche.debutChrono != null || fiche.seances?.length)) {
+            projets.push(fiche);
+        }
+    }
+    zone("stockActuel").textContent = stock.toLocaleString("fr-CA");
+    zone("detailStock").textContent = quantiteJo(modeles, "modèle") + " en stock";
+    zone("projetsVides").hidden = projets.length > 0;
+    const liste = zone("projetsEnCours");
+    liste.replaceChildren();
+    projets.sort((a, b) => Number(b.debutChrono != null) - Number(a.debutChrono != null));
+    for (const fiche of projets) {
+        const actif = fiche.debutChrono != null;
+        const ligne = boutonAction("", "projet-jo", () => {
+            afficherPage("inventaire");
+            ouvrirCreation(fiche);
+        });
+        const titre = elementJo("span", fiche.nom);
+        const temps = tempsTravailJo(fiche, 0, maintenant, maintenant);
+        const statut = actif ? "Chrono actif" : "En pause · " + formaterTemps(Math.floor(temps.duree / 1000));
+        ligne.append(titre, elementJo("small", statut, actif ? "actif-jo" : ""), elementJo("b", "›"));
+        liste.append(ligne);
+    }
+}
+
+function afficherTableau() {
+    const maintenant = Date.now();
+    const actuel = moisJo(new Date(maintenant));
+    dernierMoisJo = cleMoisJo(actuel);
+    const debut = periodeJo || actuel;
+    const bilan = bilanVentesJo(ventes, cleMoisJo(debut));
+    const nom = formatMoisJo.format(debut);
+    zone("libelleMois").textContent = nom[0].toUpperCase() + nom.slice(1);
+    zone("moisSuivant").disabled = !periodeJo;
+    zone("moisPrecedent").disabled = debut.getFullYear() <= 1900 && debut.getMonth() === 0;
+    zone("revenuMois").textContent = argentVente(bilan.total);
+    zone("quantitesMois").textContent = quantiteJo(bilan.nombre, "vente") + " · " + quantiteJo(bilan.articles, "article");
+
+    const sansGain = bilan.anciennes > 0 && bilan.anciennes === bilan.nombre;
+    const gain = zone("gainMois");
+    gain.textContent = sansGain ? "—" : argentVente(bilan.gain);
+    gain.className = bilan.gain < 0 ? "perte-jo" : "";
+    zone("detailGain").textContent = sansGain ? "Gain inconnu" :
+        (bilan.anciennes ? "Gain partiel · salaire inclus" : "Après dépenses · salaire inclus");
+    zone("noteAnciennes").hidden = !bilan.anciennes;
+    zone("noteAnciennes").textContent = "Les anciennes ventes comptent dans les ventes du mois. Leur gain ne peut pas être recalculé avec le salaire inclus.";
+    zone("montantMarche").textContent = argentVente(bilan.lieux.get("marché") || 0);
+    zone("montantFacebook").textContent = argentVente(bilan.lieux.get("facebook") || 0);
+    zone("montantBoutique").textContent = argentVente(bilan.lieux.get("boutique") || 0);
+    zone("fraisDuMois").textContent = argentVente(bilan.frais);
+    zone("verseDuMois").textContent = argentVente(bilan.verse);
+    zone("duMois").textContent = argentVente(bilan.frais - bilan.verse);
+    zone("soldeBoutique").textContent = argentVente(bilan.solde);
+
+    graphiqueVentesJo(debut, bilan.historique);
+    afficherClassementJo(bilan.classement);
+    afficherTempsJo(debut, maintenant);
+    afficherAtelierJo(maintenant);
+}
+
+afficherTableau();
+setInterval(() => {
+    if (document.hidden || zone("dashboard").hidden) return;
+    const maintenant = Date.now();
+    const date = new Date(maintenant);
+    if (cleMoisJo(date) !== dernierMoisJo) afficherTableau();
+    else if (!periodeJo && creations.some(c => c.debutChrono != null)) {
+        afficherTempsJo(moisJo(date), maintenant);
+    }
+}, 1000);

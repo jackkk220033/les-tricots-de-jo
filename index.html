@@ -12,6 +12,28 @@
 </head>
 
 <body>
+
+    <!-- ================================= -->
+    <!-- CONNEXION GOOGLE                  -->
+    <!-- ================================= -->
+
+    <!-- Informations de l'utilisateur connecté -->
+    <div id="infoUtilisateur" hidden>
+
+        <p id="nomUtilisateur"></p>
+
+    </div>
+
+    <!-- Bouton de connexion Google -->
+    <button id="btnConnexion" type="button">
+        Se connecter avec Google
+    </button>
+
+    <!-- Bouton de déconnexion -->
+    <button id="btnDeconnexion" type="button" hidden>
+        Se déconnecter
+    </button>
+
     <!-- NAVIGATION : chaque bouton correspond à l'identifiant d'une section. -->
     <nav aria-label="Menu principal">
         <h2>Gestion Tricot</h2>
@@ -32,12 +54,116 @@
     <main>
         <!-- Seul le tableau de bord est visible au démarrage. -->
         <section id="dashboard">
-            <h1>Tableau de bord</h1>
+            <header class="entete-jo">
+                <div>
+                    <span class="marque-jo">Les tricots de Jo</span>
+                    <h1>Tableau de bord</h1>
+                </div>
+                <div class="choix-mois" role="group" aria-label="Mois du bilan">
+                    <button id="moisPrecedent" type="button" aria-label="Mois précédent">‹</button>
+                    <strong id="libelleMois" aria-live="polite"></strong>
+                    <button id="moisSuivant" type="button" aria-label="Mois suivant">›</button>
+                </div>
+            </header>
 
-            <h2>Commissions de la boutique</h2>
-            <p class="aide" id="suiviCommissions" hidden>Dans Ventes, marque chaque commission déjà versée.
-                Les commissions sans statut sont comptées dans le montant à verser.</p>
-            <div id="commissionsJo"></div>
+            <div class="indicateurs-jo">
+                <article class="bloc-jo">
+                    <h2><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 8h16l1 13H3L4 8Zm4 2V7a4 4 0 0 1 8 0v3" />
+                        </svg>Ventes du mois</h2>
+                    <strong id="revenuMois"></strong>
+                    <small id="quantitesMois"></small>
+                </article>
+                <article class="bloc-jo gain-jo">
+                    <h2><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M20 8H5a2 2 0 0 1-.3-4L17 2v6M3 6v13a2 2 0 0 0 2 2h15V8m1 5h-5a2 2 0 0 0 0 4h5Z" />
+                        </svg>Pour Jo</h2>
+                    <strong id="gainMois"></strong>
+                    <small id="detailGain"></small>
+                </article>
+                <article class="bloc-jo">
+                    <h2><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="13" r="8.5" />
+                            <path d="M9.5 2h5M12 5V2m6 5 2-2m-8 4v4l3 2" />
+                        </svg>Temps du mois</h2>
+                    <strong id="heuresMois"></strong>
+                    <small id="detailTemps"></small>
+                </article>
+                <article class="bloc-jo">
+                    <h2><svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5" />
+                        </svg>Stock actuel</h2>
+                    <strong id="stockActuel"></strong>
+                    <small id="detailStock"></small>
+                </article>
+            </div>
+            <p id="noteAnciennes" hidden></p>
+
+            <div class="grille-jo">
+                <article class="bloc-jo">
+                    <div class="titre-jo">
+                        <h2>Ventes mensuelles</h2>
+                        <span id="periodeVentes"></span>
+                    </div>
+                    <div id="graphiqueJo" role="group" aria-label="Ventes des six mois se terminant au mois choisi">
+                    </div>
+                    <div class="lieux-jo" aria-label="Ventes du mois par lieu">
+                        <div>Marché<strong id="montantMarche"></strong></div>
+                        <div>Facebook<strong id="montantFacebook"></strong></div>
+                        <div>Boutique<strong id="montantBoutique"></strong></div>
+                    </div>
+                </article>
+
+                <article class="bloc-jo">
+                    <div class="titre-jo">
+                        <h2>Meilleures ventes</h2>
+                        <span>Top 5 du mois</span>
+                    </div>
+                    <ol id="topCreations"></ol>
+                    <p class="vide-jo" id="topVide">Aucune vente ce mois-ci.</p>
+                </article>
+
+                <article class="bloc-jo">
+                    <div class="titre-jo">
+                        <h2>Créations en cours</h2>
+                        <button type="button" class="lien-jo" onclick="afficherPage('inventaire')">Inventaire →</button>
+                    </div>
+                    <div id="projetsEnCours"></div>
+                    <p class="vide-jo" id="projetsVides">Les créations commencées apparaîtront ici dès la première
+                        séance.</p>
+                </article>
+
+                <article class="bloc-jo">
+                    <div class="titre-jo">
+                        <h2>Commissions boutique</h2>
+                        <button type="button" class="lien-jo" onclick="afficherPage('ventes')">Ventes →</button>
+                    </div>
+                    <dl class="details-jo">
+                        <div>
+                            <dt>Commissions du mois</dt>
+                            <dd id="fraisDuMois"></dd>
+                        </div>
+                        <div>
+                            <dt>Déjà versé pour ce mois</dt>
+                            <dd id="verseDuMois"></dd>
+                        </div>
+                        <div>
+                            <dt>À verser pour ce mois</dt>
+                            <dd id="duMois"></dd>
+                        </div>
+                        <div>
+                            <dt>À verser, tous mois confondus</dt>
+                            <dd id="soldeBoutique"></dd>
+                        </div>
+                    </dl>
+                    <details id="detailsCommissions">
+                        <summary>Historique des commissions</summary>
+                        <p class="aide" id="suiviCommissions" hidden>Dans Ventes, marque chaque commission déjà versée.
+                            Les commissions sans statut sont comptées dans le montant à verser.</p>
+                        <div id="commissionsJo"></div>
+                    </details>
+                </article>
+            </div>
         </section>
 
         <!-- ================================= -->
@@ -537,6 +663,10 @@
             <button type="button" onclick="fermerDocument()">Fermer</button>
         </div>
     </dialog>
+
+
+    <!-- Configuration de Firebase -->
+    <script type="module" src="firebase-config.js"></script>
 
     <!-- On charge le JavaScript après les champs et les boutons. -->
     <script src="script.js"></script>
