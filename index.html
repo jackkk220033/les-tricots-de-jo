@@ -12,28 +12,6 @@
 </head>
 
 <body>
-
-    <!-- ================================= -->
-    <!-- CONNEXION GOOGLE                  -->
-    <!-- ================================= -->
-
-    <!-- Informations de l'utilisateur connecté -->
-    <div id="infoUtilisateur" hidden>
-
-        <p id="nomUtilisateur"></p>
-
-    </div>
-
-    <!-- Bouton de connexion Google -->
-    <button id="btnConnexion" type="button">
-        Se connecter avec Google
-    </button>
-
-    <!-- Bouton de déconnexion -->
-    <button id="btnDeconnexion" type="button" hidden>
-        Se déconnecter
-    </button>
-
     <!-- NAVIGATION : chaque bouton correspond à l'identifiant d'une section. -->
     <nav aria-label="Menu principal">
         <h2>Gestion Tricot</h2>
@@ -47,9 +25,29 @@
         <button onclick="afficherPage('parametres')">
             ⚙ Paramètres
         </button>
+
+
+        <!-- ================================= -->
+        <!-- CONNEXION GOOGLE                  -->
+        <!-- ================================= -->
+
+        <!-- Informations de l'utilisateur connecté -->
+        <div id="infoUtilisateur" hidden>
+
+            <p id="nomUtilisateur"></p>
+
+        </div>
+
+        <!-- Bouton de connexion Google -->
+        <button id="btnConnexion" type="button">
+            Se connecter avec Google
+        </button>
+
+        <!-- Bouton de déconnexion -->
+        <button id="btnDeconnexion" type="button" hidden>
+            Se déconnecter
+        </button>
     </nav>
-
-
 
     <main>
         <!-- Seul le tableau de bord est visible au démarrage. -->
