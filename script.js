@@ -25,7 +25,7 @@ function afficherPage(page) {
 }
 
 // ========================================
-// STOCKAGE LOCAL
+// ANCIEN STOCKAGE LOCAL · LECTURE POUR IMPORTATION UNIQUEMENT
 // ========================================
 
 // Relit les données existantes, sans les écraser si la lecture échoue.
@@ -42,21 +42,6 @@ function lireListe(cle) {
         lecturesEnErreur.add(cle);
         alert("Lecture impossible : " + cle + ". Les données d'origine sont conservées.");
         return [];
-    }
-}
-
-// Modifie la liste en mémoire seulement si l'écriture a fonctionné.
-function sauvegarderListe(cle, liste) {
-    if (lecturesEnErreur.has(cle)) {
-        alert("Sauvegarde suspendue pour protéger les données existantes.");
-        return false;
-    }
-    try {
-        localStorage.setItem(cle, JSON.stringify(liste));
-        return true;
-    } catch (erreur) {
-        alert("Sauvegarde impossible. Vérifiez l'espace disponible dans le navigateur.");
-        return false;
     }
 }
 
@@ -107,7 +92,7 @@ function fermerPatron() {
 
 // Récupère les patrons déjà enregistrés
 // Sinon, crée une liste vide
-let patrons = lireListe("patrons");
+let patrons = [];
 
 // Fonction pour enregistrer un patron
 async function enregistrerPatron() {
@@ -143,11 +128,12 @@ async function enregistrerPatron() {
         return;
     }
 
-    // Les métadonnées restent avec le patron. Les documents vont dans IndexedDB.
+    // Les pièces sont privées et lues à la demande.
     const precedent = patronEnEdition;
+    if (precedent && !patrons.includes(precedent)) return atelierJo.stale();
     const fiche = {
         ...precedent, id: precedent?.id ?? crypto.randomUUID(), titre, notes,
-        fichiers: fichiersEnEdition.map(({ id, nom, type }) => ({ id, nom, type }))
+        fichiers: fichiersEnEdition.map(atelierJo.metadata)
     };
     const liste = precedent
         ? patrons.map(p => p === precedent ? fiche : p)
@@ -322,64 +308,23 @@ function ouvrirBaseDocuments() {
     });
 }
 
-// Une transaction écrit ou retire un ensemble complet de pièces jointes.
+// L’ancien stockage est ouvert en lecture seule pour une importation volontaire.
 async function documentsBD(action, fichiers) {
-    if (!fichiers.length) return;
     const base = await ouvrirBaseDocuments();
     try {
         return await new Promise((resolve, reject) => {
-            const mode = action === "lire" ? "readonly" : "readwrite";
-            const transaction = base.transaction("fichiers", mode);
-            const depot = transaction.objectStore("fichiers");
-            let lecture;
-            transaction.oncomplete = () => resolve(lecture?.result);
-            transaction.onabort = () => reject(transaction.error);
-            try {
-                for (const fichier of fichiers) {
-                    if (action === "lire") lecture = depot.get(fichier.id);
-                    if (action === "ajouter") depot.add(fichier.blob, fichier.id);
-                    if (action === "retirer") depot.delete(fichier.id);
-                }
-            } catch (erreur) {
-                transaction.abort();
-                reject(erreur);
-            }
+            const lecture = base.transaction("fichiers", "readonly").objectStore("fichiers").get(fichiers[0].id);
+            lecture.onsuccess = () => resolve(lecture.result);
+            lecture.onerror = () => reject(lecture.error);
         });
-    } finally {
-        base.close();
-    }
+    } finally { base.close(); }
 }
 
-async function nettoyerDocuments(fichiers) {
-    try {
-        await documentsBD("retirer", fichiers);
-    } catch {
-        alert("Certains anciens fichiers sont restés dans le stockage du navigateur.");
-    }
-}
-
-// On conserve les anciens documents jusqu’à la réussite de la sauvegarde.
 async function validerPatrons(liste, ajouts, retraits) {
     ecriturePatron = true;
-    const fenetre = document.getElementById("popupPatron");
-    const champs = fenetre.querySelectorAll("input, textarea, button");
-    champs.forEach(champ => champ.disabled = true);
     try {
-        await documentsBD("ajouter", ajouts);
-        if (!sauvegarderListe("patrons", liste)) {
-            await nettoyerDocuments(ajouts);
-            return false;
-        }
-        patrons = liste;
-        await nettoyerDocuments(retraits);
-        return true;
-    } catch {
-        alert("Impossible d’enregistrer les fichiers. Vérifiez l’espace disponible et les permissions du navigateur.");
-        return false;
-    } finally {
-        ecriturePatron = false;
-        champs.forEach(champ => champ.disabled = false);
-    }
+        return await atelierJo.sauver({patrons: liste}, ajouts, retraits);
+    } finally { ecriturePatron = false; }
 }
 
 const dialoguePatron = document.getElementById("popupPatron");
@@ -468,7 +413,7 @@ async function lireDocument(fichier) {
     lien.hidden = ouvrir.hidden = true;
     lecteur.showModal();
     try {
-        const blob = fichier.blob ?? await documentsBD("lire", [fichier]);
+        const blob = fichier.blob ?? await atelierJo.documentPartage(fichier);
         if (numero !== numeroLecture || !lecteur.open) return;
         if (!blob) throw new Error("Document introuvable");
         urlDocument = URL.createObjectURL(blob);
@@ -514,7 +459,7 @@ document.getElementById("lecteurPatron").addEventListener("close", () => {
 // ========================================
 
 // Récupère les laines enregistrées
-let laines = lireListe("laines");
+let laines = [];
 
 // Mémorise la laine en modification
 let laineEnEdition = null;
@@ -716,7 +661,7 @@ function afficherPhoto() {
 // ENREGISTREMENT DES LAINES
 // ========================================
 
-function enregistrerLaine() {
+async function enregistrerLaine() {
 
     // Récupère les informations du formulaire
     const marque = document.getElementById("marqueLaine").value.trim();
@@ -765,6 +710,8 @@ function enregistrerLaine() {
         return;
     }
 
+    if (laineEnEdition && !laines.includes(laineEnEdition)) return atelierJo.stale();
+
     // Prépare les informations de la laine
     const nouvelleLaine = {
         id: laineEnEdition?.id ?? crypto.randomUUID(),
@@ -797,8 +744,7 @@ function enregistrerLaine() {
     }
 
     // Garde le formulaire ouvert si la sauvegarde échoue.
-    if (!sauvegarderListe("laines", nouvelleListe)) return;
-    laines = nouvelleListe;
+    if (!await atelierJo.sauver({laines: nouvelleListe})) return;
 
     // Réinitialise le mode modification
     laineEnEdition = null;
@@ -873,7 +819,7 @@ function afficherLaines() {
 }
 
 // Supprime seulement la fiche choisie, après confirmation.
-function supprimerLaine(laine) {
+async function supprimerLaine(laine) {
     // Une laine utilisée doit rester disponible pour les calculs.
     const liee = creations.find(c => c.materiaux?.some(m => m.id === laine.id));
     if (liee) {
@@ -883,8 +829,7 @@ function supprimerLaine(laine) {
     const nom = laine.marque + " — " + laine.nom + " (" + laine.couleur + ")";
     if (!confirm("Supprimer la laine « " + nom + " » ?")) return;
     const nouvelleListe = laines.filter(element => element !== laine);
-    if (!sauvegarderListe("laines", nouvelleListe)) return;
-    laines = nouvelleListe;
+    if (!await atelierJo.sauver({laines: nouvelleListe})) return;
     afficherLaines();
 }
 
@@ -893,7 +838,7 @@ function supprimerLaine(laine) {
 // ========================================
 
 // Recupere les creations enregistrees
-let creations = lireListe("jo.creations.v1");
+let creations = [];
 
 // Memorise la creation en modification
 let creationEnEdition = null;
@@ -1152,19 +1097,21 @@ function valeur(id) {
     return document.getElementById(id).value;
 }
 
-function memoriserCreation(fiche) {
+async function memoriserCreation(fiche) {
+    if (creationEnEdition && !creations.includes(creationEnEdition)) return atelierJo.stale();
+    if (fiche.patron && !patrons.some(p => p.id === fiche.patron)) return atelierJo.stale();
+    if (fiche.materiaux?.some(m => m.id && !laines.some(l => l.id === m.id))) return atelierJo.stale();
     const liste = creationEnEdition
         ? creations.map(c => c.id === fiche.id ? fiche : c)
         : [...creations, fiche];
-    if (!sauvegarderListe("jo.creations.v1", liste)) return false;
-    creations = liste;
+    if (!await atelierJo.sauver({creations: liste})) return false;
     creationEnEdition = fiche;
     afficherCreations();
     return true;
 }
 
 // Une création garde son identifiant, sa photo et son propre tarif.
-function enregistrerCreation(fermer = true, terminee = creationEnEdition?.terminee ?? false, chrono = false) {
+async function enregistrerCreation(fermer = true, terminee = creationEnEdition?.terminee ?? false, chrono = false) {
     const nom = valeur("nomCreation").trim();
     const normaliser = texte => texte.trim().replace(/\s+/g, " ").toLowerCase();
     calculerLaines();
@@ -1177,7 +1124,7 @@ function enregistrerCreation(fermer = true, terminee = creationEnEdition?.termin
     if (!nom) erreur = "Entrez un nom pour la création.";
     if (erreur && chrono && creationEnEdition) {
         // Pendant la saisie, une erreur de prix ne doit jamais bloquer Pause.
-        const ok = memoriserCreation({ ...creationEnEdition, seances: [...seances], debutChrono });
+        const ok = await memoriserCreation({ ...creationEnEdition, seances: [...seances], debutChrono });
         if (ok) alert("Temps sauvegardé. Pour enregistrer les autres modifications, corrigez ce point. " + erreur);
         return ok;
     }
@@ -1210,7 +1157,7 @@ function enregistrerCreation(fermer = true, terminee = creationEnEdition?.termin
         marge: valeur("margeCreation"),
         seances: [...seances], debutChrono, terminee
     };
-    if (!memoriserCreation(fiche)) return false;
+    if (!await memoriserCreation(fiche)) return false;
     if (fermer) fermerCreation();
     return true;
 }
@@ -1228,7 +1175,7 @@ function enregistrerTemps() {
     );
 }
 
-function supprimerCreation(creation) {
+async function supprimerCreation(creation) {
 
     // Vérifie si la création possède une vente active
     if (ventes.some(v =>
@@ -1247,8 +1194,7 @@ function supprimerCreation(creation) {
     const avertissement = creation.debutChrono != null ? "Le chronomètre est en marche. " : "";
     if (!confirm(avertissement + "Supprimer « " + creation.nom + " », sa photo et toutes ses séances ?")) return;
     const liste = creations.filter(c => c.id !== creation.id);
-    if (!sauvegarderListe("jo.creations.v1", liste)) return;
-    creations = liste;
+    if (!await atelierJo.sauver({creations: liste})) return;
     if (creationEnEdition?.id === creation.id) {
         clearInterval(intervalleChrono);
         creationEnEdition = null;
@@ -1318,7 +1264,7 @@ function actualiserChrono() {
     actualiserPrix();
 }
 
-function demarrerChrono() {
+async function demarrerChrono() {
     if (debutChrono !== null || creationEnEdition?.terminee) return;
     const actif = creations.find(c => c.debutChrono != null && c.id !== creationEnEdition?.id);
     if (actif) {
@@ -1326,19 +1272,19 @@ function demarrerChrono() {
         return;
     }
     debutChrono = Date.now();
-    if (!enregistrerTemps()) debutChrono = null;
+    if (!await enregistrerTemps()) debutChrono = null;
     actualiserBoutonsChrono();
 }
 
 // Si une écriture échoue, le chrono et son journal reprennent leur état précédent.
-function pauseChrono(terminer = false) {
+async function pauseChrono(terminer = false) {
     if (debutChrono === null && !terminer) return;
     const depart = debutChrono;
     const avant = seances;
     const fin = Date.now();
     if (depart !== null && fin > depart) seances = [...avant, { debut: depart, fin }];
     debutChrono = null;
-    const succes = terminer ? enregistrerCreation(true, true) : enregistrerTemps();
+    const succes = await (terminer ? enregistrerCreation(true, true) : enregistrerTemps());
     if (!succes) {
         debutChrono = depart;
         seances = avant;
@@ -1508,10 +1454,10 @@ for (const id of ["debutSeance", "finSeance"]) {
     document.getElementById(id).addEventListener("input", verifierSeance);
 }
 
-function remplacerSeances(liste) {
+async function remplacerSeances(liste) {
     const avant = seances;
     seances = liste.sort((a, b) => a.debut - b.debut);
-    const ok = enregistrerTemps();
+    const ok = await enregistrerTemps();
     if (!ok) seances = avant;
     actualiserBoutonsChrono();
     return ok;
@@ -1521,7 +1467,7 @@ function remplacerSeances(liste) {
 // ENREGISTREMENT D'UNE SÉANCE
 // ========================================
 
-function enregistrerSeance() {
+async function enregistrerSeance() {
 
     // Vérifie les dates et les heures
     const s = verifierSeance();
@@ -1544,7 +1490,7 @@ function enregistrerSeance() {
     }
 
     // Sauvegarde et ferme la fenêtre
-    if (remplacerSeances(liste)) {
+    if (await remplacerSeances(liste)) {
         fermerSeance();
     }
 }
@@ -1754,7 +1700,7 @@ afficherCreations();
 const cleVentes = "jo.ventes.v1";
 
 // Récupère les ventes enregistrées
-let ventes = lireListe(cleVentes);
+let ventes = [];
 
 // Raccourci pour récupérer un élément HTML
 const zone = id => document.getElementById(id);
@@ -1990,7 +1936,7 @@ function totalPanier() {
 // MISE À JOUR DU STOCK
 // ========================================
 
-function sauverVente(liste, lignes, sens) {
+async function sauverVente(liste, lignes, sens) {
 
     // Prépare le nouvel inventaire
     const stock = creations.map(c => {
@@ -2013,28 +1959,10 @@ function sauverVente(liste, lignes, sens) {
 
     });
 
-    // Sauvegarde les ventes
-    if (!sauvegarderListe(cleVentes, liste)) {
-        return false;
-    }
-
-    // Sauvegarde le nouvel inventaire
-    if (!sauvegarderListe("jo.creations.v1", stock)) {
-
-        // Restaure les ventes si la sauvegarde échoue
-        sauvegarderListe(cleVentes, ventes);
-
-        return false;
-    }
-
-    // Met à jour les données en mémoire
-    ventes = liste;
-    creations = stock;
-
-    // Actualise les deux pages
-    afficherCreations();
-    afficherVentes();
-
+    if (lignes.some(l => !creations.some(c => c.id === l.id)) ||
+        stock.some(c => Number(c.quantite) < 0)) return atelierJo.stale();
+    // Un seul enregistrement pour la vente et le stock.
+    if (!await atelierJo.sauver({ventes:liste, creations:stock})) return false;
     return true;
 }
 
@@ -2042,7 +1970,7 @@ function sauverVente(liste, lignes, sens) {
 // ENREGISTREMENT D'UNE VENTE
 // ========================================
 
-function enregistrerVente() {
+async function enregistrerVente() {
 
     // Empêche une deuxième sauvegarde après fermeture
     if (!zone("popupVente").open) return;
@@ -2058,6 +1986,10 @@ function enregistrerVente() {
     // Vérifie que le panier contient des articles
     if (!ticket?.lignes.length) return;
 
+    if (panier.some(a => Number(a.champ.value) && !creations.includes(a.c))) {
+        alert("Le stock ou le prix a changé. Rouvre la vente et vérifie les quantités.");
+        return;
+    }
     // Crée la transaction
     const vente = {
 
@@ -2066,7 +1998,7 @@ function enregistrerVente() {
         salaireInclus: true,
 
         // Génère le numéro de facture
-        numero: ventes.length + 1,
+        numero: ventes.reduce((max,v) => Math.max(max, Number(v.numero)), 0) + 1,
 
         // Date automatique
         date: new Date().toLocaleDateString("fr-CA"),
@@ -2084,7 +2016,7 @@ function enregistrerVente() {
     };
 
     // Sauvegarde et retire les articles du stock
-    if (sauverVente([vente, ...ventes], vente.lignes, -1)) {
+    if (await sauverVente([vente, ...ventes], vente.lignes, -1)) {
 
         fermerVente();
     }
@@ -2094,7 +2026,7 @@ function enregistrerVente() {
 // ANNULATION D'UNE VENTE
 // ========================================
 
-function annulerVente(v) {
+async function annulerVente(v) {
 
     // Empêche d'annuler deux fois la même vente
     if (v.annulee || !ventes.includes(v)) return;
@@ -2116,7 +2048,7 @@ function annulerVente(v) {
     );
 
     // Remet les articles en inventaire
-    sauverVente(liste, v.lignes, 1);
+    await sauverVente(liste, v.lignes, 1);
 }
 
 // ========================================
@@ -2206,12 +2138,7 @@ function carteVente(v) {
 
                 () => {
 
-                    window.open(
-                        "facture.html?id=" +
-                        encodeURIComponent(v.numero),
-                        "_blank",
-                        "noopener"
-                    );
+                    window.location.href = "facture.html?id=" + encodeURIComponent(v.numero);
                 }
             )
         );
@@ -2334,7 +2261,7 @@ const formTarifs = zone("formTarifs");
 
 // Recupere les tarif enregistres
 // Sinon, utilis un objet vide
-let tarifsJo = lireListe(cleTarifs)[0] ?? {};
+let tarifsJo = {};
 
 // ========================================
 // CHARGEMENT DES TARIFS
@@ -2429,7 +2356,7 @@ apercuTarifs();
 // SAUVEGARDE DES TARIFS PAR DÉFAUT
 // ========================================
 
-formTarifs.addEventListener("submit", event => {
+formTarifs.addEventListener("submit", async event => {
 
     // Empeche le rechargement de la page
     event.preventDefault();
@@ -2447,27 +2374,20 @@ formTarifs.addEventListener("submit", event => {
         commission: String(COMMISSION_BOUTIQUE)
     };
 
-    // Sauvegarder dans le navigateur
-    if (!sauvegarderListe(cleTarifs, [nouveau])) {
-
-        return;
-    }
-
-    // Actualise les parametres en memoire
-    tarifsJo = nouveau;
+    if (!atelierJo.verifierTarifs()) return;
+    if (!await atelierJo.sauver({parametres: [nouveau]})) return;
 
     // Affiche une confirmation 
     zone("etatTarifs").textContent =
         "✓ Tarifs enregistrés";
 });
 // Suivi manuel, sans transfert bancaire.
-function basculerCommission(v) {
+async function basculerCommission(v) {
     if (v.annulee || !v.frais || !ventes.includes(v)) return;
     const action = v.versee ? "Remettre à verser" : "Marquer la commission comme versée";
     if (!confirm(action + " · " + argentVente(v.frais) + " ?")) return;
     const liste = ventes.map(x => x === v ? { ...x, versee: !x.versee } : x);
-    if (!sauvegarderListe(cleVentes, liste)) return;
-    ventes = liste;
+    if (!await atelierJo.sauver({ventes: liste})) return;
     afficherVentes();
 }
 
@@ -2524,8 +2444,8 @@ function afficherCommissions() {
 // Une période nulle suit le mois courant, même si la page reste ouverte.
 let periodeJo = null;
 let dernierMoisJo = "";
-const formatMoisJo = new Intl.DateTimeFormat("fr-CA", { month: "long", year: "numeric" });
-const formatCourtJo = new Intl.DateTimeFormat("fr-CA", { month: "short" });
+const formatMoisJo = new Intl.DateTimeFormat("fr-CA", {month: "long", year: "numeric"});
+const formatCourtJo = new Intl.DateTimeFormat("fr-CA", {month: "short"});
 
 function moisJo(date, decalage = 0) {
     return new Date(date.getFullYear(), date.getMonth() + decalage, 1);
@@ -2631,7 +2551,7 @@ function elementJo(tag, texte, classe = "") {
 function graphiqueVentesJo(mois, historique) {
     const graphe = zone("graphiqueJo");
     graphe.replaceChildren();
-    const periode = Array.from({ length: 6 }, (_, i) => moisJo(mois, i - 5));
+    const periode = Array.from({length: 6}, (_, i) => moisJo(mois, i - 5));
     const valeurs = periode.map(d => historique.get(cleMoisJo(d)) || 0);
     const maximum = Math.max(1, ...valeurs);
     graphe.className = valeurs.some(n => n > 0) ? "" : "graphe-vide";
@@ -2663,7 +2583,7 @@ function graphiqueVentesJo(mois, historique) {
 function afficherClassementJo(classement) {
     const top = zone("topCreations");
     top.replaceChildren();
-    const cinq = [...classement.values()].sort((a, b) =>
+    const cinq = [...classement.values()].sort((a,b) =>
         b.q - a.q || String(a.nom).localeCompare(String(b.nom), "fr-CA")
     ).slice(0, 5);
     zone("topVide").hidden = cinq.length > 0;
@@ -2692,7 +2612,7 @@ function afficherAtelierJo(maintenant) {
     zone("projetsVides").hidden = projets.length > 0;
     const liste = zone("projetsEnCours");
     liste.replaceChildren();
-    projets.sort((a, b) => Number(b.debutChrono != null) - Number(a.debutChrono != null));
+    projets.sort((a,b) => Number(b.debutChrono != null) - Number(a.debutChrono != null));
     for (const fiche of projets) {
         const actif = fiche.debutChrono != null;
         const ligne = boutonAction("", "projet-jo", () => {
@@ -2752,3 +2672,325 @@ setInterval(() => {
         afficherTempsJo(moisJo(date), maintenant);
     }
 }, 1000);
+
+// ========================================
+// PARTAGE EN DIRECT DE L'ATELIER
+// ========================================
+// Un seul index léger indique les fiches modifiées. Les fichiers des
+// patrons sont lus sur demande. Les anciennes données locales restent intactes.
+const atelierJo = (() => {
+    let fs, db, auth, uid, reference, quitter;
+    let version = -1, dernier = null, occupe = false, lecture = false;
+    let index = new Map(), fiches = new Map();
+    let tarifsModifies = false, baseTarifs, connecte = false, bloque = false;
+    const conflit = "Modification reçue d’un autre appareil. Rien n’a été écrasé. Vérifie les dernières données avant de réessayer.";
+    const cheminValide = /^(?:(?:patrons|laines|creations)\/[A-Za-z0-9_-]+|ventes\/[1-9]\d*|parametres\/tarifs)$/;
+    const taille = valeur => new TextEncoder().encode(JSON.stringify(valeur)).length;
+    const cleFiche = (type, f) => type + "/" + (type === "ventes" ? f.numero : f.id);
+    const ici = () => auth?.currentUser?.uid === uid && !!uid;
+    const verifier = (valide, message) => { if (!valide) throw new Error(message); };
+    const erreurTexte = e => e.code === "permission-denied"
+        ? "Accès refusé par les règles Firestore."
+        : e.code ? "Erreur Firebase (" + e.code + "). Vérifie ta connexion." : e.message;
+
+    const etat = document.querySelector(".statut-connexion") || document.createElement("p");
+    etat.id = "etatPartageJo";
+    etat.setAttribute("role", "status");
+    etat.style.cssText = "font-size:13px;font-weight:bold;line-height:1.4;margin:8px 0;overflow-wrap:anywhere";
+    if (!etat.parentElement) (document.querySelector(".section-compte") || document.querySelector("nav")).append(etat);
+    const principal = document.querySelector("main");
+    const importer = document.createElement("button");
+    importer.type = "button";
+    importer.className = "btn-ajouter";
+    importer.textContent = "Importer les données de ce navigateur";
+    importer.hidden = true;
+    zone("parametres").append(importer);
+    let anciennes = null;
+    function signal(texte, erreur = false) {
+        etat.textContent = texte;
+        etat.style.color = erreur ? "#852343" : "#175f43";
+    }
+    function statut() {
+        if (bloque) return;
+        if (occupe) signal("Enregistrement…");
+        else if (!connecte) signal("En attente du serveur · sauvegarde suspendue", true);
+        else if (lecture || version < 0) signal("Mise à jour…");
+        else signal("● En direct");
+    }
+    function echec(e) {
+        bloque = true;
+        principal.inert = true;
+        signal(erreurTexte(e) + " Recharge la page.", true);
+        console.error("Partage", e.code || e.message);
+    }
+    function stale() {
+        alert("Cette fiche a changé sur un autre appareil. Ferme-la et rouvre-la avant de la modifier.");
+        return false;
+    }
+    function majTarifs() {
+        zone("tauxDefaut").value = tarifsJo.taux ?? "";
+        zone("margeDefaut").value = tarifsJo.marge ?? "";
+        apercuTarifs();
+        baseTarifs = tarifsJo;
+        tarifsModifies = false;
+    }
+    formTarifs.addEventListener("input", () => { tarifsModifies = true; });
+    function verifierTarifs() {
+        if (tarifsModifies && baseTarifs !== tarifsJo) {
+            if (confirm("Les tarifs ont changé ailleurs. Recharger les valeurs partagées et abandonner ta saisie ?")) majTarifs();
+            return false;
+        }
+        return true;
+    }
+    function appliquer(numero, catalogue, objets, local = false) {
+        const valeurs = type => Array.from(catalogue.keys())
+            .filter(p => p.startsWith(type + "/")).map(p => objets.get(p));
+        const different = (a,b) => a.length !== b.length || a.some((x,i) => x !== b[i]);
+        const p = valeurs("patrons"), l = valeurs("laines"), c = valeurs("creations");
+        const v = valeurs("ventes").sort((a,b) => b.numero - a.numero);
+        const t = objets.get("parametres/tarifs");
+        const tarifsChanges = version < 0 || t !== fiches.get("parametres/tarifs");
+        const debut = version < 0;
+        version = numero;
+        index = catalogue;
+        fiches = objets;
+        if (debut || different(p, patrons)) { patrons = p; afficherPatrons(); }
+        if (debut || different(l, laines)) { laines = l; afficherLaines(); }
+        if (debut || different(c, creations)) { creations = c; afficherCreations(); }
+        if (debut || different(v, ventes)) { ventes = v; afficherVentes(); }
+        if (tarifsChanges) {
+            tarifsJo = t || {};
+            if (local || !tarifsModifies) majTarifs();
+            else zone("etatTarifs").textContent = "Tarifs modifiés sur un autre appareil.";
+        }
+        afficherTableau();
+        principal.inert = occupe;
+        importer.hidden = !anciennes || version !== 0;
+    }
+
+    // Les révisions inchangées réutilisent la même fiche, même pendant une saisie.
+    async function recevoir() {
+        if (bloque || occupe || lecture || !dernier || dernier.version <= version || !ici()) return;
+        lecture = true;
+        statut();
+        try {
+            while (!bloque && dernier.version > version && ici()) {
+                const etape = dernier;
+                const catalogue = new Map(), objets = new Map(), manquants = [];
+                for (const ligne of etape.fiches) {
+                    const { chemin, revision } = ligne;
+                    verifier(cheminValide.test(chemin) && !catalogue.has(chemin) && Number.isSafeInteger(revision),
+                        "Index partagé invalide.");
+                    catalogue.set(chemin, revision);
+                    if (index.get(chemin) === revision) objets.set(chemin, fiches.get(chemin));
+                    else manquants.push(chemin);
+                }
+                let depasse = false;
+                const lire = async () => {
+                    while (manquants.length && !depasse && dernier === etape) {
+                        const chemin = manquants.pop();
+                        const snap = await fs.getDocFromServer(fs.doc(db, chemin));
+                        const data = snap.data();
+                        if (data?.revisionJo !== catalogue.get(chemin)) { depasse = true; return; }
+                        const { revisionJo, ...fiche } = data;
+                        objets.set(chemin, fiche);
+                    }
+                };
+                await Promise.all(Array.from({length: Math.min(8, manquants.length)}, lire));
+                if (dernier !== etape || !ici() || bloque) continue;
+                if (depasse) {
+                    const frais = (await fs.getDocFromServer(reference)).data();
+                    if (frais?.version > etape.version) {
+                        if (frais.version > dernier.version) dernier = frais;
+                        continue;
+                    }
+                    throw new Error("Une fiche partagée est introuvable.");
+                }
+                appliquer(etape.version, catalogue, objets);
+            }
+        } catch (e) {
+            if (e.code === "unavailable" || e.code === "deadline-exceeded") {
+                connecte = false;
+                setTimeout(() => { if (ici() && !bloque) recevoir(); }, 3500);
+            } else echec(e);
+        } finally { lecture = false; statut(); }
+    }
+
+    // Pièces jointes privées en blocs, sous les mêmes règles que les paramètres.
+    const bloc = 480 * 1024;
+    const morceau = (id, n) => fs.doc(db, "parametres", "piece_" + id + "_" + n);
+    async function documentPartage(fichier) {
+        verifier(Number.isInteger(fichier.blocs) && fichier.blocs > 0 && fichier.blocs <= 16, "Fichier non partagé.");
+        const parties = [];
+        for (let i = 0; i < fichier.blocs; ++i) {
+            const doc = await fs.getDocFromServer(morceau(fichier.id, i));
+            verifier(doc.exists() && ici(), "Pièce introuvable.");
+            parties.push(doc.data().contenu.toUint8Array());
+        }
+        return new Blob(parties, { type: fichier.type });
+    }
+
+    // Toutes les modifications d’une vente et de son stock sont indivisibles.
+    async function sauver(modifs, ajouts = [], retraits = [], migration = false) {
+        if (bloque || !connecte || lecture || occupe || version < 0 || !ici() || dernier?.version > version) {
+            alert("Attends la mention « En direct » et réessaie. Rien n’a été enregistré.");
+            return false;
+        }
+        const avant = version;
+        occupe = true;
+        principal.inert = true;
+        const ouverts = Array.from(document.querySelectorAll("dialog[open]"));
+        ouverts.forEach(d => d.inert = true);
+        statut();
+        try {
+            const catalogue = new Map(index), objets = new Map(fiches);
+            const changements = new Map();
+            for (const [type, liste] of Object.entries(modifs)) {
+                const garder = new Set();
+                for (const fiche of liste) {
+                    const chemin = type === "parametres" ? "parametres/tarifs" : cleFiche(type, fiche);
+                    verifier(cheminValide.test(chemin) && !garder.has(chemin) && !chemin.endsWith("/undefined"),
+                        "Identifiant manquant ou en double.");
+                    garder.add(chemin);
+                    if (fiches.get(chemin) === fiche) continue;
+                    const copie = JSON.parse(JSON.stringify(fiche));
+                    const valeur = { ...copie, revisionJo: avant + 1 };
+                    verifier(taille(valeur) < 970000, "Fiche trop volumineuse. Réduis la photo ou le texte.");
+                    changements.set(chemin, valeur);
+                    catalogue.set(chemin, avant + 1);
+                    objets.set(chemin, fiche);
+                }
+                for (const chemin of index.keys()) {
+                    if (chemin.startsWith(type + "/") && !garder.has(chemin)) {
+                        changements.set(chemin, null);
+                        catalogue.delete(chemin);
+                        objets.delete(chemin);
+                    }
+                }
+            }
+            const prochain = { version: avant + 1, fiches: Array.from(catalogue, ([chemin, revision]) => ({chemin, revision})) };
+            verifier(taille(prochain) < 700000, "L’index de l’atelier est plein.");
+            const poids = ajouts.reduce((s,f) => s + f.blob.size, 0) + taille(prochain)
+                + Array.from(changements.values()).reduce((s,v) => s + taille(v), 0);
+            verifier(poids < 7500000, "Envoi trop gros. Réduis les pièces jointes ou ajoute-les en plusieurs fois (7 Mo par envoi).");
+            const blocs = [];
+            for (const f of ajouts) {
+                for (let i = 0; i * bloc < f.blob.size; i++) {
+                    const octets = await f.blob.slice(i*bloc, (i+1)*bloc).arrayBuffer();
+                    blocs.push([morceau(f.id, i), { contenu: fs.Bytes.fromUint8Array(new Uint8Array(octets)) }]);
+                }
+            }
+            for (const f of retraits) {
+                for (let i=0; i < (f.blocs || 0); i++) blocs.push([morceau(f.id, i), null]);
+            }
+            verifier(changements.size + blocs.length < 480, "Trop d’éléments pour une seule opération.");
+            await fs.runTransaction(db, async transaction => {
+                const actuel = await transaction.get(reference);
+                verifier(ici() && (actuel.exists() ? actuel.data().version : 0) === avant, conflit);
+                // Un document créé en dehors de l’atelier ne doit pas être remplacé.
+                for (const chemin of changements.keys()) {
+                    if (!index.has(chemin)) {
+                        const autre = await transaction.get(fs.doc(db, chemin));
+                        verifier(!autre.exists(), "Une fiche existe déjà dans Firestore. Importation ou création suspendue.");
+                    }
+                }
+                for (const [chemin, valeur] of changements) {
+                    const ref = fs.doc(db, chemin);
+                    if (valeur) transaction.set(ref, valeur);
+                    else transaction.delete(ref);
+                }
+                for (const [ref, contenu] of blocs) {
+                    if (contenu) transaction.set(ref, contenu);
+                    else transaction.delete(ref);
+                }
+                transaction.set(reference, prochain);
+            });
+            if (!ici()) return false;
+            try {
+                appliquer(prochain.version, catalogue, objets, true);
+            } catch (e) {
+                echec(e);
+                alert("Enregistré sur le serveur. Recharge la page pour actualiser l’affichage.");
+                return true;
+            }
+            if (migration) alert("Importation terminée. Les originaux locaux sont conservés.");
+            return true;
+        } catch (e) {
+            alert("Sauvegarde impossible. " + erreurTexte(e));
+            return false;
+        } finally {
+            occupe = false;
+            principal.inert = bloque || version < 0;
+            ouverts.forEach(d => d.inert = false);
+            statut();
+            setTimeout(recevoir, 0);
+        }
+    }
+    function metadata(f) {
+        return {id:f.id, nom:f.nom, type:f.type, blocs:f.blob ? Math.ceil(f.blob.size / bloc) : f.blocs};
+    }
+    // Ne jamais publier automatiquement les essais du navigateur ou les réimporter après suppression.
+    function chercherArchives() {
+        const ancien = {patrons:lireListe("patrons"), laines:lireListe("laines"),
+            creations:lireListe("jo.creations.v1"), ventes:lireListe(cleVentes), parametres:lireListe(cleTarifs)};
+        if (lecturesEnErreur.size || !Object.values(ancien).some(a => a.length)) return;
+        anciennes = ancien;
+        importer.onclick = async () => {
+            if (version !== 0 || occupe) return;
+            if (!confirm("Partager avec les deux comptes les données de ce navigateur, y compris les coordonnées des clients et les documents ? Les originaux seront conservés.")) return;
+            importer.disabled = true;
+            try {
+                const copie = structuredClone(ancien), ajouts = [];
+                for (const p of copie.patrons) {
+                    p.id ??= crypto.randomUUID();
+                    const docs = [];
+                    for (const f of p.fichiers || []) {
+                        const blob = await documentsBD("lire", [f]);
+                        verifier(blob?.size, "Pièce locale introuvable. Importation annulée.");
+                        ajouts.push({...f, blob});
+                        docs.push(metadata({...f, blob}));
+                    }
+                    p.fichiers = docs;
+                }
+                if (version !== 0) return alert(conflit);
+                await sauver(copie, ajouts, [], true);
+            } catch(e) { alert(erreurTexte(e)); }
+            finally { importer.disabled = false; }
+        };
+    }
+    async function demarrer() {
+        principal.inert = true;
+        signal("Connexion à l’atelier…");
+        try {
+            // Le navigateur réutilise le module déjà chargé par index.html.
+            const config = await import("./firebase-config.js");
+            db = config.db;
+            auth = config.auth;
+            uid = auth.currentUser?.uid;
+            verifier(!!uid, "Connecte-toi à ton compte.");
+            fs = await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js");
+            reference = fs.doc(db, "parametres", "suiviV1");
+            chercherArchives();
+            quitter = fs.onSnapshot(reference, {includeMetadataChanges:true}, snap => {
+                if (snap.metadata.hasPendingWrites || !ici()) return;
+                connecte = !snap.metadata.fromCache;
+                if (!connecte) { statut(); return; }
+                const nouveau = snap.exists() ? snap.data() : {version:0, fiches:[]};
+                if (!Number.isSafeInteger(nouveau.version) || !Array.isArray(nouveau.fiches)) {
+                    echec(new Error("État de l’atelier incohérent.")); return;
+                }
+                if (nouveau.version < version) { statut(); return; }
+                if (!dernier || dernier.version < nouveau.version) dernier = nouveau;
+                recevoir();
+                statut();
+            }, echec);
+            window.addEventListener("pagehide", () => quitter(), {once:true});
+            window.addEventListener("beforeunload", e => {
+                if (occupe) { e.preventDefault(); e.returnValue = ""; }
+            });
+            document.addEventListener("cancel", e => { if (occupe) e.preventDefault(); }, true);
+        } catch(e) { echec(e); }
+    }
+    return { demarrer, sauver, stale, metadata, documentPartage, verifierTarifs };
+})();
+atelierJo.demarrer();

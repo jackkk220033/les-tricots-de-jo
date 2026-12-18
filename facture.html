@@ -5,11 +5,13 @@
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1">
 
     <title>Facture | Les tricots de Jo</title>
 
     <style>
+
         /* ========================================
            APPARENCE GÉNÉRALE
         ======================================== */
@@ -242,6 +244,7 @@
                 break-inside: avoid;
             }
         }
+
     </style>
 
 </head>
@@ -251,7 +254,10 @@
     <!-- Barre d'impression -->
     <header>
 
-        <button onclick="window.print()" id="imprimer" disabled>
+        <button onclick="location.href='index.html'">Retour au site</button>
+
+        <button onclick="window.print()"
+            id="imprimer" disabled>
 
             🧾 Imprimer / Enregistrer en PDF
 
@@ -264,28 +270,37 @@
         Facture introuvable ou annulée.
     </main>
 
-    <script>
+    <script type="module">
+        import { suivreAcces, db, auth } from "./firebase-config.js";
+        import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-        // ========================================
-        // RÉCUPÉRATION DE LA FACTURE
-        // ========================================
-
-        // Récupère le numéro dans l'adresse URL
-        const id = new URLSearchParams(
-            location.search
-        ).get("id");
-
-        // Récupère les ventes sauvegardées
-        const ventes = JSON.parse(
-            localStorage.getItem("jo.ventes.v1") || "[]"
-        );
-
-        // Recherche la vente correspondante
-        const v = ventes.find(x =>
-            String(x.numero) === id
-        );
-
-        // Convertit les cents en dollars
+        const id = new URLSearchParams(location.search).get("id");
+        const feuille = document.getElementById("feuille");
+        const imprimer = document.getElementById("imprimer");
+        let arreter = () => {};
+        function fermer(texte) {
+            feuille.textContent = texte;
+            imprimer.disabled = true;
+        }
+        fermer("Vérification de l’accès…");
+        suivreAcces(utilisateur => {
+            arreter();
+            if (!/^[1-9]\d*$/.test(id)) return fermer("Numéro de facture invalide.");
+            arreter = onSnapshot(doc(db, "ventes", id), {includeMetadataChanges:true}, snap => {
+                if (auth.currentUser !== utilisateur) return fermer("Session terminée.");
+                if (snap.metadata.fromCache) return fermer("Connexion au serveur…");
+                const v = snap.data();
+                if (!v || v.annulee || String(v.numero) !== id) return fermer("Facture introuvable ou annulée.");
+                afficherFacture(v);
+            }, () => fermer("Impossible de charger la facture. Vérifie ta connexion."));
+        }, () => {
+            arreter();
+            fermer("Session terminée.");
+            location.replace("index.html");
+        });
+        window.addEventListener("pagehide", () => { arreter(); fermer("Facture fermée."); });
+        function afficherFacture(v) {
+            // Convertit les cents en dollars
         const argent = n =>
             (n / 100).toLocaleString("fr-CA", {
 
@@ -452,6 +467,7 @@
             document.getElementById("imprimer").disabled = false;
         }
 
+        }
     </script>
 
 </body>
