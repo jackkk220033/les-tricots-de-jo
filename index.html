@@ -121,27 +121,29 @@
             ⚙ Paramètres
         </button>
 
-
         <!-- ================================= -->
-        <!-- CONNEXION GOOGLE                  -->
+        <!-- GESTION DU COMPTE UTILISATEUR     -->
         <!-- ================================= -->
 
-        <!-- Informations de l'utilisateur connecté -->
-        <div id="infoUtilisateur" hidden>
+        <div class="section-compte">
 
-            <p id="nomUtilisateur"></p>
+            <!-- Informations de l'utilisateur connecté -->
+            <div id="infoUtilisateur" hidden>
+
+                <p id="nomUtilisateur"></p>
+
+                <span class="statut-connexion">
+                    ● Connecté
+                </span>
+
+            </div>
+
+            <!-- Bouton de déconnexion -->
+            <button id="btnDeconnexion" type="button" hidden>
+                Se déconnecter
+            </button>
 
         </div>
-
-        <!-- Bouton de connexion Google -->
-        <button id="btnConnexion" type="button">
-            Se connecter avec Google
-        </button>
-
-        <!-- Bouton de déconnexion -->
-        <button id="btnDeconnexion" type="button" hidden>
-            Se déconnecter
-        </button>
     </nav>
 
     <main>
@@ -760,9 +762,6 @@
 
     <!-- Configuration de Firebase -->
     <script type="module" src="firebase-config.js"></script>
-
-    <!-- On charge le JavaScript après les champs et les boutons. -->
-    <script src="script.js"></script>
 </body>
 
 </html>

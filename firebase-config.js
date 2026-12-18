@@ -35,13 +35,13 @@ import {
 // CONSERVE TON BLOC DE CONFIGURATION ACTUEL ICI
 
 const firebaseConfig = {
-    apiKey: "...",
-    authDomain: "...",
-    projectId: "...",
-    storageBucket: "...",
-    messagingSenderId: "...",
-    appId: "...",
-    measurementId: "..."
+    apiKey: "AIzaSyCgftiGxUT3Dr6LaoGzKS9_W8twdgwvcOc",
+    authDomain: "les-tricot-de-jo.firebaseapp.com",
+    projectId: "les-tricot-de-jo",
+    storageBucket: "les-tricot-de-jo.firebasestorage.app",
+    messagingSenderId: "680431441485",
+    appId: "1:680431441485:web:a7c20d3de5734da4372e04",
+    measurementId: "G-PW2G9V16T1"
 };
 
 
